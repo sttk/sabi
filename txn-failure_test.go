@@ -224,4 +224,40 @@ func TestTxnFailureReport(t *testing.T) {
 			assert.Equal(t, report.RecoveryForRollback(), InvestigateBecauseImpossible)
 		}
 	})
+
+	t.Run("TxnFailureCauseState.String", func(t *testing.T) {
+		assert.Equal(t, NoneByCommitted.String(), "NoneByCommitted")
+		assert.Equal(t, NoneByUncommitted.String(), "NoneByUncommitted")
+		assert.Equal(t, LogicFailure.String(), "LogicFailure")
+		assert.Equal(t, CommitFailure.String(), "CommitFailure")
+		assert.Equal(t, PostCommitFailure.String(), "PostCommitFailure")
+
+		// Unknown values
+		assert.Equal(t, TxnFailureCauseState(5).String(), "TxnFailureCauseState(5)")
+		assert.Equal(t, TxnFailureCauseState(9).String(), "TxnFailureCauseState(9)")
+	})
+
+	t.Run("TxnFailureRollbackState.String", func(t *testing.T) {
+		assert.Equal(t, NoneByRolledBack.String(), "NoneByRolledBack")
+		assert.Equal(t, NoneByNotRolledBack.String(), "NoneByNotRolledBack")
+		assert.Equal(t, RollbackFailure.String(), "RollbackFailure")
+
+		// Unknown values
+		assert.Equal(t, TxnFailureRollbackState(13).String(), "TxnFailureRollbackState(13)")
+		assert.Equal(t, TxnFailureRollbackState(99).String(), "TxnFailureRollbackState(99)")
+	})
+
+	t.Run("TxnFailureRecovery.String", func(t *testing.T) {
+		assert.Equal(t, NoActionRequired.String(), "NoActionRequired")
+		assert.Equal(t, RerunLogicAndCommit.String(), "RerunLogicAndCommit")
+		assert.Equal(t, ResolveCauseThenRerunLogicAndCommit.String(), "ResolveCauseThenRerunLogicAndCommit")
+		assert.Equal(t, ResolveCauseThenRerunPostCommit.String(), "ResolveCauseThenRerunPostCommit")
+		assert.Equal(t, ResolveCauseAndInconsistency.String(), "ResolveCauseAndInconsistency")
+		assert.Equal(t, InvestigateBecauseImpossible.String(), "InvestigateBecauseImpossible")
+		assert.Equal(t, ManualRollbackRequired.String(), "ManualRollbackRequired")
+
+		// Unknown values
+		assert.Equal(t, TxnFailureRecovery(27).String(), "TxnFailureRecovery(27)")
+		assert.Equal(t, TxnFailureRecovery(99).String(), "TxnFailureRecovery(99)")
+	})
 }
