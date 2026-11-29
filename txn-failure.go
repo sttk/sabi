@@ -5,6 +5,8 @@
 package sabi
 
 import (
+	"fmt"
+
 	"github.com/sttk/errs"
 )
 
@@ -37,8 +39,9 @@ const (
 	// NoneByCommitted indicates that no failure occurred because the transaction was
 	// successfully committed.
 	NoneByCommitted TxnFailureCauseState = iota
-	// NoneByUncommitted indicates that no failure occurred, but the transaction was
-	// left uncommitted (e.g., explicitly rolled back before commit or failed earlier).
+	// NoneByUncommitted indicates that this data connection is not the cause of a failure,
+	// but its transaction has not been committed (e.g., it was rolled back before commit
+	// because the transaction failed elsewhere).
 	NoneByUncommitted
 	// LogicFailure indicates that the transaction failed during the execution of the
 	// application's business logic.
@@ -56,20 +59,20 @@ const (
 // It maps the TxnFailureCauseState enum value to its corresponding string literal name,
 // which is useful for logging, debugging, or displaying state information.
 func (state TxnFailureCauseState) String() string {
-	var s string
 	switch state {
 	case NoneByCommitted:
-		s = "NoneByCommitted"
+		return "NoneByCommitted"
 	case NoneByUncommitted:
-		s = "NoneByUncommitted"
+		return "NoneByUncommitted"
 	case LogicFailure:
-		s = "LogicFailure"
+		return "LogicFailure"
 	case CommitFailure:
-		s = "CommitFailure"
+		return "CommitFailure"
 	case PostCommitFailure:
-		s = "PostCommitFailure"
+		return "PostCommitFailure"
+	default:
+		return fmt.Sprintf("TxnFailureCauseState(%d)", uint(state))
 	}
-	return s
 }
 
 // TxnFailureRollback represents the status and error of a rollback operation
@@ -112,16 +115,16 @@ const (
 //
 // It maps the TxnFailureRollbackState enum value to its corresponding string literal name.
 func (state TxnFailureRollbackState) String() string {
-	var s string
 	switch state {
 	case NoneByRolledBack:
-		s = "NoneByRolledBack"
+		return "NoneByRolledBack"
 	case NoneByNotRolledBack:
-		s = "NoneByNotRolledBack"
+		return "NoneByNotRolledBack"
 	case RollbackFailure:
-		s = "RollbackFailure"
+		return "RollbackFailure"
+	default:
+		return fmt.Sprintf("TxnFailureRollbackState(%d)", uint(state))
 	}
-	return s
 }
 
 // TxnFailureRecovery represents the recommended action or strategy to recover from
@@ -163,6 +166,30 @@ const (
 	ManualRollbackRequired
 )
 
+// String returns the string representation of the TxnFailureRecovery.
+//
+// It maps the TxnFailureRecovery enum value to its corresponding string literal name.
+func (recovery TxnFailureRecovery) String() string {
+	switch recovery {
+	case NoActionRequired:
+		return "NoActionRequired"
+	case RerunLogicAndCommit:
+		return "RerunLogicAndCommit"
+	case ResolveCauseThenRerunLogicAndCommit:
+		return "ResolveCauseThenRerunLogicAndCommit"
+	case ResolveCauseThenRerunPostCommit:
+		return "ResolveCauseThenRerunPostCommit"
+	case ResolveCauseAndInconsistency:
+		return "ResolveCauseAndInconsistency"
+	case InvestigateBecauseImpossible:
+		return "InvestigateBecauseImpossible"
+	case ManualRollbackRequired:
+		return "ManualRollbackRequired"
+	default:
+		return fmt.Sprintf("TxnFailureRecovery(%d)", uint(recovery))
+	}
+}
+
 // TxnFailureReport aggregates details about a transaction failure for a specific
 // data connection.
 //
@@ -200,7 +227,7 @@ func newTxnFailureReport(name, typ string) TxnFailureReport {
 //
 // Returns true if the connection experienced an actual failure (e.g., LogicFailure,
 // CommitFailure, PostCommitFailure); returns false otherwise.
-func (rep *TxnFailureReport) IsCauseOfFailure() bool {
+func (rep TxnFailureReport) IsCauseOfFailure() bool {
 	switch rep.Cause.State {
 	case NoneByCommitted, NoneByUncommitted:
 		return false
@@ -220,7 +247,7 @@ func (rep *TxnFailureReport) IsCauseOfFailure() bool {
 // inconsistency or logic errors.
 //
 // This function returns a TxnFailureRecovery value representing the recommended strategy.
-func (rep *TxnFailureReport) RecoveryForCommit() TxnFailureRecovery {
+func (rep TxnFailureReport) RecoveryForCommit() TxnFailureRecovery {
 	switch rep.Cause.State {
 	case NoneByUncommitted:
 		switch rep.Rollback.State {
@@ -277,17 +304,15 @@ func (rep *TxnFailureReport) RecoveryForCommit() TxnFailureRecovery {
 // RecoveryForRollback determines the recovery strategy when a transaction is explicitly rolled
 // back.
 //
-// What it does:
 // It analyzes the transaction failure cause and the rollback outcome to recommend a recovery
-// action,
-// specifically tailored for rollback scenarios.
+// action, specifically tailored for rollback scenarios.
 //
 // When a transaction is intentionally aborted or a rollback is triggered, this method evaluates the
 // success of the rollback to determine if further reconciliation or manual database intervention is
 // required.
 //
 // This function returns a TxnFailureRecovery value representing the recommended strategy.
-func (rep *TxnFailureReport) RecoveryForRollback() TxnFailureRecovery {
+func (rep TxnFailureReport) RecoveryForRollback() TxnFailureRecovery {
 	switch rep.Cause.State {
 	case NoneByUncommitted:
 		switch rep.Rollback.State {
