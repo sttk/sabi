@@ -6,6 +6,7 @@ package sabi
 
 import (
 	"fmt"
+	"reflect"
 )
 
 func typeNameOf(v any) string {
@@ -13,5 +14,5 @@ func typeNameOf(v any) string {
 }
 
 func typeNameOfTypeParam[T any]() string {
-	return fmt.Sprintf("%T", new(T))[1:]
+	return reflect.TypeFor[T]().String()
 }
