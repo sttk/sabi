@@ -14,15 +14,15 @@ func TestAsyncGroup(t *testing.T) {
 		var ag AsyncGroup
 
 		ierrs := ag.join()
-		assert.Empty(t, len(ierrs))
+		assert.Len(t, ierrs, 0)
 	})
 
-	t.Run("ok", func(t *testing.T) {
+	t.Run("single ok", func(t *testing.T) {
 		var ag AsyncGroup
 
 		var executed atomic.Bool
 		fn := func() errs.Err {
-			time.Sleep(50)
+			time.Sleep(50 * time.Millisecond)
 			executed.Store(true)
 			return errs.Ok()
 		}
@@ -37,14 +37,14 @@ func TestAsyncGroup(t *testing.T) {
 		assert.True(t, executed.Load())
 	})
 
-	t.Run("error", func(t *testing.T) {
+	t.Run("single fail", func(t *testing.T) {
 		var ag AsyncGroup
 
 		type FailToDoSomething struct{}
 
 		var executed atomic.Bool
 		fn := func() errs.Err {
-			time.Sleep(50)
+			time.Sleep(50 * time.Millisecond)
 			executed.Store(true)
 			return errs.New(FailToDoSomething{})
 		}
@@ -67,7 +67,7 @@ func TestAsyncGroup(t *testing.T) {
 		}
 	})
 
-	t.Run("multiple errors with an error map", func(t *testing.T) {
+	t.Run("multiple fails", func(t *testing.T) {
 		var ag AsyncGroup
 
 		type Reason0 struct{}
@@ -77,17 +77,17 @@ func TestAsyncGroup(t *testing.T) {
 		var executed0, executed1, executed2 atomic.Bool
 
 		fn0 := func() errs.Err {
-			time.Sleep(800)
+			time.Sleep(80 * time.Millisecond)
 			executed0.Store(true)
 			return errs.New(Reason0{})
 		}
 		fn1 := func() errs.Err {
-			time.Sleep(400)
+			time.Sleep(40 * time.Millisecond)
 			executed1.Store(true)
 			return errs.New(Reason1{})
 		}
 		fn2 := func() errs.Err {
-			time.Sleep(100)
+			time.Sleep(10 * time.Millisecond)
 			executed2.Store(true)
 			return errs.New(Reason2{})
 		}
@@ -108,33 +108,29 @@ func TestAsyncGroup(t *testing.T) {
 		assert.True(t, executed1.Load())
 		assert.True(t, executed2.Load())
 
-		// Note: These assertions are temporarily disabled because goroutine scheduling
-		// is non-deterministic. Relying on time.Sleep does not ensure the order of
-		// execution, leading to flaky tests.
-		//
-		//assert.Equal(t, errors[0].Index, 56)
-		//assert.Equal(t, errors[0].Name, "baz")
-		//switch errors[0].Err.Reason().(type) {
-		//case Reason2:
-		//default:
-		//	assert.Fail(t, errors[0].Err.Error())
-		//}
-		//
-		//assert.Equal(t, errors[1].Index, 34)
-		//assert.Equal(t, errors[1].Name, "bar")
-		//switch errors[1].Err.Reason().(type) {
-		//case Reason1:
-		//default:
-		//	assert.Fail(t, errors[0].Err.Error())
-		//}
-		//
-		//assert.Equal(t, errors[2].Index, 12)
-		//assert.Equal(t, errors[2].Name, "foo")
-		//switch errors[2].Err.Reason().(type) {
-		//case Reason0:
-		//default:
-		//	assert.Fail(t, errors[2].Err.Error())
-		//}
+		assert.Equal(t, errors[0].Index, 56)
+		assert.Equal(t, errors[0].Name, "baz")
+		switch errors[0].Err.Reason().(type) {
+		case Reason2:
+		default:
+			assert.Fail(t, errors[0].Err.Error())
+		}
+
+		assert.Equal(t, errors[1].Index, 34)
+		assert.Equal(t, errors[1].Name, "bar")
+		switch errors[1].Err.Reason().(type) {
+		case Reason1:
+		default:
+			assert.Fail(t, errors[1].Err.Error())
+		}
+
+		assert.Equal(t, errors[2].Index, 12)
+		assert.Equal(t, errors[2].Name, "foo")
+		switch errors[2].Err.Reason().(type) {
+		case Reason0:
+		default:
+			assert.Fail(t, errors[2].Err.Error())
+		}
 	})
 
 	t.Run("panic", func(t *testing.T) {
@@ -143,17 +139,17 @@ func TestAsyncGroup(t *testing.T) {
 		var executed0, executed1, executed2 atomic.Bool
 
 		fn0 := func() errs.Err {
-			time.Sleep(800)
+			time.Sleep(80 * time.Millisecond)
 			executed0.Store(true)
 			return errs.Ok()
 		}
 		fn1 := func() errs.Err {
-			time.Sleep(400)
+			time.Sleep(40 * time.Millisecond)
 			executed1.Store(true)
 			panic("fn1 panicked")
 		}
 		fn2 := func() errs.Err {
-			time.Sleep(100)
+			time.Sleep(10 * time.Millisecond)
 			executed2.Store(true)
 			return errs.Ok()
 		}
@@ -177,6 +173,7 @@ func TestAsyncGroup(t *testing.T) {
 		switch r := errors[0].Err.Reason().(type) {
 		case ThreadPanicked:
 			assert.Equal(t, r.Payload, "fn1 panicked")
+			assert.NotEmpty(t, r.Stack)
 		default:
 			panic("bad")
 		}

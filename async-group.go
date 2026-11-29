@@ -6,6 +6,7 @@ package sabi
 
 import (
 	"fmt"
+	"runtime/debug"
 	"sync"
 
 	"github.com/sttk/errs"
@@ -16,6 +17,9 @@ type /* error reasons */ (
 	ThreadPanicked struct {
 		// The panic payload message.
 		Payload string
+
+		// The stack trace of the panicking goroutine, captured by debug.Stack.
+		Stack string
 	}
 )
 
@@ -74,6 +78,7 @@ func (ag *AsyncGroup) Add(fn func() errs.Err) {
 			if p := recover(); p != nil {
 				ag.addErr(index, name, errs.New(ThreadPanicked{
 					Payload: fmt.Sprintf("%v", p),
+					Stack:   string(debug.Stack()),
 				}))
 			}
 		}()
