@@ -1,8 +1,10 @@
 package sabi
 
 import (
-	"github.com/stretchr/testify/assert"
+	"errors"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 type V struct {
@@ -130,7 +132,7 @@ func TestTypeNameOf_pointers(t *testing.T) {
 	assert.Equal(t, typeNameOf(&chA), "*chan sabi.V")
 }
 
-func TestTypeOfTypeParam_value(t *testing.T) {
+func TestTypeNameOfTypeParam_value(t *testing.T) {
 	assert.Equal(t, typeNameOfTypeParam[bool](), "bool")
 	assert.Equal(t, typeNameOfTypeParam[int](), "int")
 	assert.Equal(t, typeNameOfTypeParam[int8](), "int8")
@@ -158,7 +160,7 @@ func TestTypeOfTypeParam_value(t *testing.T) {
 	assert.Equal(t, typeNameOfTypeParam[chan V](), "chan sabi.V")
 }
 
-func TestTypeOfTypeParam_pointer(t *testing.T) {
+func TestTypeNameOfTypeParam_pointer(t *testing.T) {
 	assert.Equal(t, typeNameOfTypeParam[*bool](), "*bool")
 	assert.Equal(t, typeNameOfTypeParam[*int](), "*int")
 	assert.Equal(t, typeNameOfTypeParam[*int8](), "*int8")
@@ -184,4 +186,51 @@ func TestTypeOfTypeParam_pointer(t *testing.T) {
 	assert.Equal(t, typeNameOfTypeParam[*func()](), "*func()")
 	assert.Equal(t, typeNameOfTypeParam[*chan int](), "*chan int")
 	assert.Equal(t, typeNameOfTypeParam[*chan V](), "*chan sabi.V")
+}
+
+type MyInt int
+
+type G[T any] struct {
+	V T
+}
+
+func TestTypeNameOf_special(t *testing.T) {
+	var nilPtr *V
+	var nilErr error
+	var nilIf I
+	err := errors.New("error")
+
+	type Local struct{}
+
+	assert.Equal(t, typeNameOf(nil), "<nil>")
+	assert.Equal(t, typeNameOf(nilErr), "<nil>")
+	assert.Equal(t, typeNameOf(nilIf), "<nil>")
+	assert.Equal(t, typeNameOf(nilPtr), "*sabi.V")
+
+	assert.Equal(t, typeNameOf(err), "*errors.errorString")
+
+	assert.Equal(t, typeNameOf(MyInt(1)), "sabi.MyInt")
+	assert.Equal(t, typeNameOf(Local{}), "sabi.Local")
+	assert.Equal(t, typeNameOf(struct{ X int }{X: 1}), "struct { X int }")
+
+	assert.Equal(t, typeNameOf(G[int]{}), "sabi.G[int]")
+	assert.Equal(t, typeNameOf(G[string]{}), "sabi.G[string]")
+	assert.Equal(t, typeNameOf(&G[int]{}), "*sabi.G[int]")
+}
+
+func TestTypeNameOfTypeParam_special(t *testing.T) {
+	type Local struct{}
+
+	assert.Equal(t, typeNameOfTypeParam[error](), "error")
+	assert.Equal(t, typeNameOfTypeParam[any](), "interface {}")
+	assert.Equal(t, typeNameOfTypeParam[*error](), "*error")
+
+	assert.Equal(t, typeNameOfTypeParam[MyInt](), "sabi.MyInt")
+	assert.Equal(t, typeNameOfTypeParam[*MyInt](), "*sabi.MyInt")
+	assert.Equal(t, typeNameOfTypeParam[Local](), "sabi.Local")
+	assert.Equal(t, typeNameOfTypeParam[struct{ X int }](), "struct { X int }")
+
+	assert.Equal(t, typeNameOfTypeParam[G[int]](), "sabi.G[int]")
+	assert.Equal(t, typeNameOfTypeParam[G[string]](), "sabi.G[string]")
+	assert.Equal(t, typeNameOfTypeParam[*G[int]](), "*sabi.G[int]")
 }
