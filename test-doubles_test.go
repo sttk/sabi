@@ -1,9 +1,7 @@
 package sabi
 
 import (
-	"container/list"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/sttk/errs"
@@ -15,7 +13,9 @@ const (
 	Fail_None = iota
 	Fail_Setup
 	Fail_SetupPanicked
+	Fail_CloseDsPanicked
 	Fail_CreateDataConn
+	Fail_CreateDataConnButNull
 
 	Fail_PreCommit
 	Fail_Commit
@@ -31,37 +31,6 @@ const (
 
 	Fail_PreCommitBecomeCommitted
 )
-
-type Logger struct {
-	mutex sync.Mutex
-	logs  list.List
-}
-
-func NewLogger() *Logger {
-	return &Logger{}
-}
-
-func (lg *Logger) PushBack(logs ...string) {
-	lg.mutex.Lock()
-	defer lg.mutex.Unlock()
-
-	for _, s := range logs {
-		lg.logs.PushBack(s)
-	}
-}
-
-func (lg *Logger) Logs() []string {
-	logs := make([]string, 0, lg.logs.Len())
-	iter := lg.logs.Front()
-	for {
-		if iter == nil {
-			break
-		}
-		logs = append(logs, iter.Value.(string))
-		iter = iter.Next()
-	}
-	return logs
-}
 
 type SyncDataConn struct {
 	id        int8
@@ -357,6 +326,9 @@ func (ds *SyncDataSrc) CreateDataConn() (DataConn, errs.Err) {
 	if ds.fail == Fail_CreateDataConn {
 		ds.logger.PushBack(fmt.Sprintf("SyncDataSrc#CreateDataConn %d failed", ds.id))
 		return nil, errs.New("eeee")
+	} else if ds.fail == Fail_CreateDataConnButNull {
+		ds.logger.PushBack(fmt.Sprintf("SyncDataSrc#CreateDataConn %d but nil", ds.id))
+		return nil, errs.Ok()
 	}
 	ds.logger.PushBack(fmt.Sprintf("SyncDataSrc#CreateDataConn %d", ds.id))
 	return NewSyncDataConn(ds.id, ds.logger, ds.fail), errs.Ok()
