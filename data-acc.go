@@ -23,50 +23,17 @@ type /* error reasons */ (
 	NoDataSrcToCreateDataConn struct {
 		// Name is the registered name of the requested data source.
 		Name string
-		// DataConnType is the type name of the requested data connection.
-		DataConnType string
-	}
-
-	// CreatedDataConnIsNil represents an error reason indicating that the data source's
-	// connection instantiation completed without returning an error, but the returned
-	// connection object was nil.
-	CreatedDataConnIsNil struct {
-		// Name is the registered name of the data source.
-		Name string
-		// DataConnType is the type name of the expected data connection.
-		DataConnType string
-	}
-
-	// FailToCreateDataConn represents an error reason indicating that a registered data source
-	// encountered an error while attempting to establish or instantiate a new data connection.
-	FailToCreateDataConn struct {
-		// Name is the registered name of the data source.
-		Name string
-		// DataConnType is the type name of the data connection being created.
-		DataConnType string
-	}
-
-	// FailToCastDataConn represents an error reason indicating that a data connection was
-	// successfully retrieved, but could not be type-cast to the specific implementation
-	// expected by the caller.
-	FailToCastDataConn struct {
-		// Name is the registered name of the data connection.
-		Name string
-		// FromDataConnType is the actual type name of the retrieved connection.
-		FromDataConnType string
-		// ToDataConnType is the expected type name that the connection failed to cast to.
-		ToDataConnType string
+		// TypeName is the type name of the requested data connection.
+		TypeName string
 	}
 
 	// FailToCastDataHub represents an error reason indicating that the user-defined DataHub
 	// object could not be type-cast to the data interface type required by the logic function.
 	FailToCastDataHub struct {
-		// Name is an optional identifier or label for the data hub or logic.
-		Name string
-		// FromType is the actual type name of the DataHub object being cast.
-		FromType string
-		// ToType is the expected data interface type name that the cast failed to match.
-		ToType string
+		// FromTypeName is the actual type name of the DataHub object being cast.
+		FromTypeName string
+		// ToTypeName is the expected data interface type name that the cast failed to match.
+		ToTypeName string
 	}
 
 	/// AbnormalState represents that the data hub is in an abnormal state and cannot be used.
@@ -188,7 +155,7 @@ func (acc *DataAcc) begin() errs.Err {
 }
 
 func (acc *DataAcc) commitOrRollback(err errs.Err) errs.Err {
-	reports := acc.dataConnManager.newTxnFailureReports()
+	reports := acc.dataConnManager.newTxnFailureReports(err)
 	if err.IsOk() {
 		err = acc.dataConnManager.commit(reports)
 	}
@@ -218,55 +185,17 @@ func (acc *DataAcc) abend() {
 // It returns the connection and an error if no matching data source is found, connection
 // creation fails, or the connection cannot be cast to type C.
 func (acc *DataAcc) GetDataConn[C DataConn](name string) (C, errs.Err) {
-	dcCont, ok := acc.dataConnMap[name]
-	if ok {
-		dc, ok := dcCont.conn.(C)
+	return acc.dataConnManager.getOrAdd(name, func() (C, errs.Err) {
+		dsCont, ok := acc.dataSrcMap[name]
 		if !ok {
-			return *new(C), errs.New(FailToCastDataConn{
-				Name:             name,
-				FromDataConnType: typeNameOf(dcCont.conn),
-				ToDataConnType:   typeNameOfTypeParam[C](),
+			var c C
+			return c, errs.New(NoDataSrcToCreateDataConn{
+				Name:     name,
+				TypeName: typeNameOfTypeParam[C](),
 			})
 		}
-		return dc, errs.Ok()
-	}
-
-	dsCont, ok := acc.dataSrcMap[name]
-	if !ok {
-		return *new(C), errs.New(NoDataSrcToCreateDataConn{
-			Name:         name,
-			DataConnType: typeNameOfTypeParam[C](),
-		})
-	}
-
-	dcNew, err := dsCont.ds.CreateDataConn()
-	if err.IsNotOk() {
-		return *new(C), errs.New(FailToCreateDataConn{
-			Name:         name,
-			DataConnType: typeNameOfTypeParam[C](),
-		}, err)
-	}
-	if dcNew == nil {
-		return *new(C), errs.New(CreatedDataConnIsNil{
-			Name:         name,
-			DataConnType: typeNameOfTypeParam[C](),
-		})
-	}
-	dc, ok := dcNew.(C)
-	if !ok {
-		dcNew.Close()
-		return *new(C), errs.New(FailToCastDataConn{
-			Name:             name,
-			FromDataConnType: typeNameOf(dcNew),
-			ToDataConnType:   typeNameOfTypeParam[C](),
-		})
-	}
-
-	dcCont = dataConnContainer{name: name, conn: dc}
-	acc.dataConnMap[name] = dcCont
-	acc.dataConnManager.add(dcCont)
-
-	return dc, errs.Ok()
+		return dsCont.createDataConn[C]()
+	})
 }
 
 // Run executes a nested business logic function using the DataHub object associated with
@@ -276,9 +205,10 @@ func (acc *DataAcc) GetDataConn[C DataConn](name string) (C, errs.Err) {
 func (acc *DataAcc) Run[D any](logic func(D) errs.Err) errs.Err {
 	data, ok := acc.dataHub.(D)
 	if !ok {
-		fromType := typeNameOf(acc.dataHub)
-		toType := typeNameOfTypeParam[D]()
-		return errs.New(FailToCastDataHub{FromType: fromType, ToType: toType})
+		return errs.New(FailToCastDataHub{
+			FromTypeName: typeNameOf(acc.dataHub),
+			ToTypeName:   typeNameOfTypeParam[D](),
+		})
 	}
 
 	return logic(data)

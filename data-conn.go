@@ -5,6 +5,8 @@
 package sabi
 
 import (
+	"slices"
+
 	"github.com/sttk/errs"
 )
 
@@ -39,6 +41,18 @@ type /* error reasons */ (
 		// Errors is a slice of ErrEntry containing connection errors that occurred
 		// during post-commit.
 		Errors []ErrEntry
+	}
+
+	// FailToCastDataConn represents an error reason indicating that a data connection was
+	// successfully retrieved, but could not be type-cast to the specific implementation
+	// expected by the caller.
+	FailToCastDataConn struct {
+		// Name is the registered name of the data connection.
+		Name string
+		// FromTypeName is the actual type name of the retrieved connection.
+		FromTypeName string
+		// ToTypeName is the expected type name that the connection failed to cast to.
+		ToTypeName string
 	}
 )
 
@@ -82,7 +96,7 @@ type DataConn interface {
 	// during cleanup after the transaction has concluded.
 	Close()
 
-	// Abnormally terminates the data connection, typically invoked upon a panic.
+	// Abend abnormally terminates the data connection, typically invoked upon a panic.
 	Abend()
 }
 
@@ -106,51 +120,82 @@ func newDataConnManager() dataConnManager {
 }
 
 func newDataConnManagerWithCommitOrder(names []string) dataConnManager {
-	mgr := dataConnManager{
-		list:         make([]dataConnContainer, len(names)),
-		indexMap:     make(map[string]int, len(names)),
-		orderedCount: len(names),
-	}
-	// Because earlier ones take precedence when names overlap
-	for i := len(names) - 1; i >= 0; i-- {
-		mgr.indexMap[names[i]] = i
-		mgr.list[i].name = names[i]
-	}
-	return mgr
-}
-
-func (mgr *dataConnManager) add(cont dataConnContainer) {
-	if idx, ok := mgr.indexMap[cont.name]; ok {
-		// Because earlier ones take precedence when names overlap
-		if mgr.list[idx].conn == nil {
-			mgr.list[idx] = cont
+	orderedNames := make([]string, 0, len(names))
+	indexMap := make(map[string]int, len(names))
+	for _, nm := range names {
+		if _, ok := indexMap[nm]; !ok {
+			indexMap[nm] = len(orderedNames)
+			orderedNames = append(orderedNames, nm)
 		}
-	} else {
-		mgr.indexMap[cont.name] = len(mgr.list)
-		mgr.list = append(mgr.list, cont)
 	}
+
+	list := make([]dataConnContainer, len(orderedNames))
+	for i, nm := range orderedNames {
+		list[i].name = nm
+	}
+
+	return dataConnManager{list: list, indexMap: indexMap, orderedCount: len(orderedNames)}
 }
 
-func (mgr *dataConnManager) newTxnFailureReports() []TxnFailureReport {
-	reps := make([]TxnFailureReport, 0, len(mgr.indexMap))
+func (mgr *dataConnManager) getOrAdd[C DataConn](
+	name string,
+	supply func() (C, errs.Err),
+) (C, errs.Err) {
+	if idx, ok := mgr.indexMap[name]; ok {
+		dcCont := mgr.list[idx]
+		if dcCont.conn != nil {
+			dc, ok := dcCont.conn.(C)
+			if ok {
+				return dc, errs.Ok()
+			} else {
+				var dc0 C
+				return dc0, errs.New(FailToCastDataConn{
+					Name:         name,
+					FromTypeName: typeNameOf(dcCont.conn),
+					ToTypeName:   typeNameOfTypeParam[C](),
+				})
+			}
+		} else {
+			conn, err := supply()
+			if err.IsNotOk() {
+				return conn, err
+			}
+			mgr.list[idx].conn = conn
+			return conn, errs.Ok()
+		}
+	}
+
+	conn, err := supply()
+	if err.IsNotOk() {
+		return conn, err
+	}
+	mgr.indexMap[name] = len(mgr.list)
+	mgr.list = append(mgr.list, dataConnContainer{name, conn})
+	return conn, errs.Ok()
+}
+
+func (mgr *dataConnManager) newTxnFailureReports(logicErr errs.Err) []TxnFailureReport {
+	lst := make([]TxnFailureReport, 0, len(mgr.list))
 	for i := range mgr.list {
 		if mgr.list[i].conn != nil {
-			reps = append(reps, newTxnFailureReport(mgr.list[i].name, typeNameOf(mgr.list[i].conn)))
+			nam := mgr.list[i].name
+			typ := typeNameOf(mgr.list[i].conn)
+			lst = append(lst, newTxnFailureReport(nam, typ, logicErr))
 		}
 	}
-	return reps
+	return lst
 }
 
 func (mgr *dataConnManager) commit(reports []TxnFailureReport) errs.Err {
 	ag := AsyncGroup{}
-	ii := 0
+	iRep := 0
 	for i := range mgr.list {
 		if mgr.list[i].conn == nil {
 			continue
 		}
 		ag.name = mgr.list[i].name
-		ag.index = ii
-		ii++
+		ag.index = iRep
+		iRep++
 		if err := mgr.list[i].conn.PreCommit(&ag); err.IsNotOk() {
 			ag.addErr(ag.index, ag.name, err)
 			break
@@ -161,20 +206,20 @@ func (mgr *dataConnManager) commit(reports []TxnFailureReport) errs.Err {
 	if len(errors) > 0 {
 		for i := range errors {
 			idx := errors[i].Index
-			reports[idx].Cause = TxnFailureCause{State: LogicFailure, Err: errors[i].Err}
+			reports[idx].Cause = TxnFailureCause{State: PreCommitFailure, Err: errors[i].Err}
 		}
 		return errs.New(FailToPreCommitDataConn{Errors: errors})
 	}
 
 	ag = AsyncGroup{}
-	ii = 0
+	iRep = 0
 	for i := range mgr.list {
 		if mgr.list[i].conn == nil {
 			continue
 		}
 		ag.name = mgr.list[i].name
-		ag.index = ii
-		ii++
+		ag.index = iRep
+		iRep++
 		if !mgr.list[i].conn.IsCommitted() {
 			if err := mgr.list[i].conn.Commit(&ag); err.IsNotOk() {
 				ag.addErr(ag.index, ag.name, err)
@@ -195,14 +240,14 @@ func (mgr *dataConnManager) commit(reports []TxnFailureReport) errs.Err {
 	mgr.committed = true
 
 	ag = AsyncGroup{}
-	ii = 0
+	iRep = 0
 	for i := range mgr.list {
 		if mgr.list[i].conn == nil {
 			continue
 		}
 		ag.name = mgr.list[i].name
-		ag.index = ii
-		ii++
+		ag.index = iRep
+		iRep++
 		if err := mgr.list[i].conn.PostCommit(&ag); err.IsNotOk() {
 			ag.addErr(ag.index, ag.name, err)
 			// don't break
@@ -255,17 +300,16 @@ func (mgr *dataConnManager) rollback(reports []TxnFailureReport) {
 	}
 	errors := ag.join()
 
-	if len(errors) > 0 {
-		for i := range errors {
-			idx := errors[i].Index
-			reports[idx].Rollback = TxnFailureRollback{State: RollbackFailure, Err: errors[i].Err}
-		}
+	for i := range errors {
+		idx := errors[i].Index
+		reports[idx].Rollback = TxnFailureRollback{State: RollbackFailure, Err: errors[i].Err}
 	}
 
 	ag = AsyncGroup{}
 	for i := range mgr.list {
 		if mgr.list[i].conn != nil {
-			if p := onTxnFailureSafely(mgr.list[i].conn, &ag, reports); p != nil && firstPanic == nil {
+			repsCopy := slices.Clone(reports)
+			if p := onTxnFailureSafely(mgr.list[i].conn, &ag, repsCopy); p != nil && firstPanic == nil {
 				firstPanic = p
 			}
 		}
@@ -344,6 +388,7 @@ func (mgr *dataConnManager) abend() {
 		}
 	}
 	mgr.list = nil
+	mgr.orderedCount = 0
 	mgr.committed = false
 }
 

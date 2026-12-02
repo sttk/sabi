@@ -46,6 +46,9 @@ const (
 	// LogicFailure indicates that the transaction failed during the execution of the
 	// application's business logic.
 	LogicFailure
+	// PreCommitFailure indicates that the transaction failed during the pre-commit
+	// phase of one or more data connections.
+	PreCommitFailure
 	// CommitFailure indicates that the transaction failed during the commit phase of
 	// one or more data connections.
 	CommitFailure
@@ -66,6 +69,8 @@ func (state TxnFailureCauseState) String() string {
 		return "NoneByUncommitted"
 	case LogicFailure:
 		return "LogicFailure"
+	case PreCommitFailure:
+		return "PreCommitFailure"
 	case CommitFailure:
 		return "CommitFailure"
 	case PostCommitFailure:
@@ -210,13 +215,18 @@ type TxnFailureReport struct {
 	Rollback TxnFailureRollback
 }
 
-func newTxnFailureReport(name, typ string) TxnFailureReport {
-	return TxnFailureReport{
+func newTxnFailureReport(name, typ string, logicErr errs.Err) TxnFailureReport {
+	rep := TxnFailureReport{
 		DataConnName: name,
 		DataConnType: typ,
-		Cause:        TxnFailureCause{State: NoneByUncommitted, Err: errs.Ok()},
 		Rollback:     TxnFailureRollback{State: NoneByNotRolledBack, Err: errs.Ok()},
 	}
+	if logicErr.IsOk() {
+		rep.Cause = TxnFailureCause{State: NoneByUncommitted, Err: errs.Ok()}
+	} else {
+		rep.Cause = TxnFailureCause{State: LogicFailure, Err: logicErr}
+	}
+	return rep
 }
 
 // IsCauseOfFailure checks if this report indicates a connection failure.
@@ -226,7 +236,7 @@ func newTxnFailureReport(name, typ string) TxnFailureReport {
 // NoneByUncommitted).
 //
 // Returns true if the connection experienced an actual failure (e.g., LogicFailure,
-// CommitFailure, PostCommitFailure); returns false otherwise.
+// PreCommitFailure, CommitFailure, PostCommitFailure); returns false otherwise.
 func (rep TxnFailureReport) IsCauseOfFailure() bool {
 	switch rep.Cause.State {
 	case NoneByCommitted, NoneByUncommitted:
@@ -267,18 +277,7 @@ func (rep TxnFailureReport) RecoveryForCommit() TxnFailureRecovery {
 		default:
 			return InvestigateBecauseImpossible
 		}
-	case LogicFailure:
-		switch rep.Rollback.State {
-		case NoneByNotRolledBack:
-			return InvestigateBecauseImpossible
-		case NoneByRolledBack:
-			return ResolveCauseThenRerunLogicAndCommit
-		case RollbackFailure:
-			return ResolveCauseAndInconsistency
-		default:
-			return InvestigateBecauseImpossible
-		}
-	case CommitFailure:
+	case LogicFailure, PreCommitFailure, CommitFailure:
 		switch rep.Rollback.State {
 		case NoneByNotRolledBack:
 			return InvestigateBecauseImpossible
@@ -332,18 +331,7 @@ func (rep TxnFailureReport) RecoveryForRollback() TxnFailureRecovery {
 		default:
 			return InvestigateBecauseImpossible
 		}
-	case LogicFailure:
-		switch rep.Rollback.State {
-		case NoneByNotRolledBack:
-			return InvestigateBecauseImpossible
-		case NoneByRolledBack:
-			return NoActionRequired
-		case RollbackFailure:
-			return ResolveCauseAndInconsistency
-		default:
-			return InvestigateBecauseImpossible
-		}
-	case CommitFailure:
+	case LogicFailure, PreCommitFailure, CommitFailure:
 		switch rep.Rollback.State {
 		case NoneByNotRolledBack:
 			return InvestigateBecauseImpossible

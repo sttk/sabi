@@ -147,7 +147,7 @@ func NewAsyncDataConn(id int8, logger *Logger, fail Fail) *AsyncDataConn {
 
 func (conn *AsyncDataConn) Commit(ag *AsyncGroup) errs.Err {
 	ag.Add(func() errs.Err {
-		time.Sleep(100)
+		time.Sleep(100 * time.Millisecond)
 		if conn.fail == Fail_Commit {
 			conn.logger.PushBack(fmt.Sprintf("AsyncDataConn#Commit %d failed", conn.id))
 			return errs.New("YYY")
@@ -164,7 +164,7 @@ func (conn *AsyncDataConn) Commit(ag *AsyncGroup) errs.Err {
 
 func (conn *AsyncDataConn) PreCommit(ag *AsyncGroup) errs.Err {
 	ag.Add(func() errs.Err {
-		time.Sleep(100)
+		time.Sleep(100 * time.Millisecond)
 		if conn.fail == Fail_PreCommit {
 			conn.logger.PushBack(fmt.Sprintf("AsyncDataConn#PreCommit %d failed", conn.id))
 			return errs.New("yyy")
@@ -183,7 +183,7 @@ func (conn *AsyncDataConn) PreCommit(ag *AsyncGroup) errs.Err {
 
 func (conn *AsyncDataConn) PostCommit(ag *AsyncGroup) errs.Err {
 	ag.Add(func() errs.Err {
-		time.Sleep(100)
+		time.Sleep(100 * time.Millisecond)
 		if conn.fail == Fail_PostCommit {
 			conn.logger.PushBack(fmt.Sprintf("AsyncDataConn#PostCommit %d failed", conn.id))
 			return errs.New("!!!")
@@ -203,7 +203,7 @@ func (conn *AsyncDataConn) IsCommitted() bool {
 
 func (conn *AsyncDataConn) Rollback(ag *AsyncGroup) errs.Err {
 	ag.Add(func() errs.Err {
-		time.Sleep(100)
+		time.Sleep(100 * time.Millisecond)
 		if conn.fail == Fail_Rollback {
 			conn.logger.PushBack(fmt.Sprintf("AsyncDataConn#Rollback %d failed", conn.id))
 			return errs.New("???")
@@ -219,11 +219,11 @@ func (conn *AsyncDataConn) Rollback(ag *AsyncGroup) errs.Err {
 
 func (conn *AsyncDataConn) OnTxnFailure(ag *AsyncGroup, reports []TxnFailureReport) {
 	ag.Add(func() errs.Err {
+		time.Sleep(100 * time.Millisecond)
 		if conn.fail == Fail_OnTxnFailurePanicked {
 			conn.logger.PushBack(fmt.Sprintf("AsyncDataConn#OnTxnFailure %d panicked", conn.id))
 			panic("onTxnFailure panicked")
 		}
-		time.Sleep(100)
 		conn.logger.PushBack(
 			fmt.Sprintf("AsyncDataConn#OnTxnFailure %d", conn.id),
 			fmt.Sprintf("TxnFailureReport=%+v", reports),
@@ -233,6 +233,7 @@ func (conn *AsyncDataConn) OnTxnFailure(ag *AsyncGroup, reports []TxnFailureRepo
 }
 
 func (conn *AsyncDataConn) Close() {
+	time.Sleep(100 * time.Millisecond)
 	if conn.fail == Fail_ClosePanicked {
 		conn.logger.PushBack(fmt.Sprintf("AsyncDataConn#Close %d panicked", conn.id))
 		panic("close panicked")

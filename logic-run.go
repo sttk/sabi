@@ -68,7 +68,7 @@ func (run *LogicRun) Run[D any](logic func(D) errs.Err) *LogicRun {
 			if !ok {
 				fromType := typeNameOf(run.dataAcc.dataHub)
 				toType := typeNameOfTypeParam[D]()
-				err := errs.New(FailToCastDataHub{FromType: fromType, ToType: toType})
+				err := errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 				run.errors = append(run.errors, ErrEntry{
 					Index: index,
 					Name:  fmt.Sprintf("LogicRun#Run(logic-%d)", index),
@@ -112,7 +112,7 @@ func (run *LogicRun) RunForce[D any](logic func(D) errs.Err) *LogicRun {
 		if !ok {
 			fromType := typeNameOf(run.dataAcc.dataHub)
 			toType := typeNameOfTypeParam[D]()
-			err := errs.New(FailToCastDataHub{FromType: fromType, ToType: toType})
+			err := errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 			run.errors = append(run.errors, ErrEntry{
 				Index: index,
 				Name:  fmt.Sprintf("LogicRun#RunForce(logic-%d)", index),
@@ -157,7 +157,7 @@ func (run *LogicRun) RunOrBlock[D any](logic func(D) errs.Err) *LogicRun {
 			if !ok {
 				fromType := typeNameOf(run.dataAcc.dataHub)
 				toType := typeNameOfTypeParam[D]()
-				err := errs.New(FailToCastDataHub{FromType: fromType, ToType: toType})
+				err := errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 				run.errors = append(run.errors, ErrEntry{
 					Index: index,
 					Name:  fmt.Sprintf("LogicRun#RunOrBlock(logic-%d)", index),

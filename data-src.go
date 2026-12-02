@@ -10,6 +10,38 @@ import (
 	"github.com/sttk/errs"
 )
 
+type /* error reasons */ (
+	// FailToCreateDataConn represents an error reason indicating that a registered data source
+	// encountered an error while attempting to establish or instantiate a new data connection.
+	FailToCreateDataConn struct {
+		// Name is the registered name of the data source.
+		Name string
+		// TypeName is the type name of the data connection being created.
+		TypeName string
+	}
+
+	// CreatedDataConnIsNil represents an error reason indicating that the data source's
+	// connection instantiation completed without returning an error, but the returned
+	// connection object was nil.
+	CreatedDataConnIsNil struct {
+		// Name is the registered name of the data source.
+		Name string
+		// TypeName is the type name of the expected data connection.
+		TypeName string
+	}
+
+	// FailToCastCreatedDataConn represents an error reason indicating that the DataConn object
+	// created by the data source could not be type-cast to the type required by the logic funciton.
+	FailToCastCreatedDataConn struct {
+		// Name is the registered name of the data source that created the DataConn object.
+		Name string
+		// FromTypeName is the actual type name of the DataConn object being cast.
+		FromTypeName string
+		// ToTypeName is the expected type name of the DataConn that the cast fail to match.
+		ToTypeName string
+	}
+)
+
 // DataSrc is an interface representing a factory or connection pool for data sources
 // (such as databases, external APIs, or files) that need initialization and cleanup.
 // It manages the lifecycle of the data source before connections are created, and
@@ -35,6 +67,35 @@ type dataSrcContainer struct {
 	name  string
 	ds    DataSrc
 	local bool
+}
+
+func (dsCont *dataSrcContainer) createDataConn[C DataConn]() (C, errs.Err) {
+	dc, err := dsCont.ds.CreateDataConn()
+	if err.IsNotOk() {
+		var c C
+		return c, errs.New(FailToCreateDataConn{
+			Name:     dsCont.name,
+			TypeName: typeNameOfTypeParam[C](),
+		}, err)
+	}
+	if dc == nil {
+		var c C
+		return c, errs.New(CreatedDataConnIsNil{
+			Name:     dsCont.name,
+			TypeName: typeNameOfTypeParam[C](),
+		})
+	}
+	c, ok := dc.(C)
+	if !ok {
+		dc.Close()
+		var c C
+		return c, errs.New(FailToCastCreatedDataConn{
+			Name:         dsCont.name,
+			FromTypeName: typeNameOf(dc),
+			ToTypeName:   typeNameOfTypeParam[C](),
+		})
+	}
+	return c, errs.Ok()
 }
 
 type dataSrcManager struct {

@@ -8,8 +8,8 @@ import (
 )
 
 func TestTxnFailureReport(t *testing.T) {
-	t.Run("newTxnFailureReport", func(t *testing.T) {
-		report := newTxnFailureReport("foo", "FooDataConn")
+	t.Run("newTxnFailureReport with no logic error", func(t *testing.T) {
+		report := newTxnFailureReport("foo", "FooDataConn", errs.Ok())
 
 		assert.Equal(t, report.DataConnName, "foo")
 		assert.Equal(t, report.DataConnType, "FooDataConn")
@@ -19,8 +19,20 @@ func TestTxnFailureReport(t *testing.T) {
 		assert.Equal(t, report.Rollback.Err, errs.Ok())
 	})
 
+	t.Run("newTxnFailureReport with a logic error", func(t *testing.T) {
+		err := errs.New("logic error")
+		report := newTxnFailureReport("foo", "FooDataConn", err)
+
+		assert.Equal(t, report.DataConnName, "foo")
+		assert.Equal(t, report.DataConnType, "FooDataConn")
+		assert.Equal(t, report.Cause.State, LogicFailure)
+		assert.Equal(t, report.Cause.Err, err)
+		assert.Equal(t, report.Rollback.State, NoneByNotRolledBack)
+		assert.Equal(t, report.Rollback.Err, errs.Ok())
+	})
+
 	t.Run("IsCauseOfFailure", func(t *testing.T) {
-		report := newTxnFailureReport("foo", "FooDataConn")
+		report := newTxnFailureReport("foo", "FooDataConn", errs.Ok())
 		assert.Equal(t, report.Cause.State, NoneByUncommitted)
 		assert.False(t, report.IsCauseOfFailure())
 
@@ -28,6 +40,9 @@ func TestTxnFailureReport(t *testing.T) {
 		assert.False(t, report.IsCauseOfFailure())
 
 		report.Cause.State = LogicFailure
+		assert.True(t, report.IsCauseOfFailure())
+
+		report.Cause.State = PreCommitFailure
 		assert.True(t, report.IsCauseOfFailure())
 
 		report.Cause.State = CommitFailure
@@ -38,7 +53,7 @@ func TestTxnFailureReport(t *testing.T) {
 	})
 
 	t.Run("RecoveryForCommit", func(t *testing.T) {
-		report := newTxnFailureReport("foo", "FooDataConn")
+		report := newTxnFailureReport("foo", "FooDataConn", errs.Ok())
 
 		assert.Equal(t, report.Cause.State, NoneByUncommitted)
 		{
@@ -71,6 +86,21 @@ func TestTxnFailureReport(t *testing.T) {
 		}
 
 		report.Cause.State = LogicFailure
+		{
+			report.Rollback.State = NoneByNotRolledBack
+			assert.Equal(t, report.RecoveryForCommit(), InvestigateBecauseImpossible)
+
+			report.Rollback.State = NoneByRolledBack
+			assert.Equal(t, report.RecoveryForCommit(), ResolveCauseThenRerunLogicAndCommit)
+
+			report.Rollback.State = RollbackFailure
+			assert.Equal(t, report.RecoveryForCommit(), ResolveCauseAndInconsistency)
+
+			report.Rollback.State = TxnFailureRollbackState(99)
+			assert.Equal(t, report.RecoveryForCommit(), InvestigateBecauseImpossible)
+		}
+
+		report.Cause.State = PreCommitFailure
 		{
 			report.Rollback.State = NoneByNotRolledBack
 			assert.Equal(t, report.RecoveryForCommit(), InvestigateBecauseImpossible)
@@ -132,7 +162,7 @@ func TestTxnFailureReport(t *testing.T) {
 	})
 
 	t.Run("RecoveryForRollback", func(t *testing.T) {
-		report := newTxnFailureReport("foo", "FooDataConn")
+		report := newTxnFailureReport("foo", "FooDataConn", errs.Ok())
 
 		assert.Equal(t, report.Cause.State, NoneByUncommitted)
 		{
@@ -165,6 +195,21 @@ func TestTxnFailureReport(t *testing.T) {
 		}
 
 		report.Cause.State = LogicFailure
+		{
+			report.Rollback.State = NoneByNotRolledBack
+			assert.Equal(t, report.RecoveryForRollback(), InvestigateBecauseImpossible)
+
+			report.Rollback.State = NoneByRolledBack
+			assert.Equal(t, report.RecoveryForRollback(), NoActionRequired)
+
+			report.Rollback.State = RollbackFailure
+			assert.Equal(t, report.RecoveryForRollback(), ResolveCauseAndInconsistency)
+
+			report.Rollback.State = TxnFailureRollbackState(99)
+			assert.Equal(t, report.RecoveryForRollback(), InvestigateBecauseImpossible)
+		}
+
+		report.Cause.State = PreCommitFailure
 		{
 			report.Rollback.State = NoneByNotRolledBack
 			assert.Equal(t, report.RecoveryForRollback(), InvestigateBecauseImpossible)
@@ -229,11 +274,12 @@ func TestTxnFailureReport(t *testing.T) {
 		assert.Equal(t, NoneByCommitted.String(), "NoneByCommitted")
 		assert.Equal(t, NoneByUncommitted.String(), "NoneByUncommitted")
 		assert.Equal(t, LogicFailure.String(), "LogicFailure")
+		assert.Equal(t, PreCommitFailure.String(), "PreCommitFailure")
 		assert.Equal(t, CommitFailure.String(), "CommitFailure")
 		assert.Equal(t, PostCommitFailure.String(), "PostCommitFailure")
 
 		// Unknown values
-		assert.Equal(t, TxnFailureCauseState(5).String(), "TxnFailureCauseState(5)")
+		assert.Equal(t, TxnFailureCauseState(6).String(), "TxnFailureCauseState(6)")
 		assert.Equal(t, TxnFailureCauseState(9).String(), "TxnFailureCauseState(9)")
 	})
 
