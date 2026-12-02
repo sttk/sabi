@@ -56,7 +56,7 @@ func (run *LogicTxn) Run[D any](logic func(D) errs.Err) *LogicTxn {
 			if !ok {
 				fromType := typeNameOf(run.dataAcc.dataHub)
 				toType := typeNameOfTypeParam[D]()
-				err := errs.New(FailToCastDataHub{FromType: fromType, ToType: toType})
+				err := errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 				run.errors = append(run.errors, ErrEntry{
 					Index: index,
 					Name:  fmt.Sprintf("LogicTxn#Run(logic-%d)", index),
@@ -100,7 +100,7 @@ func (run *LogicTxn) RunForce[D any](logic func(D) errs.Err) *LogicTxn {
 		if !ok {
 			fromType := typeNameOf(run.dataAcc.dataHub)
 			toType := typeNameOfTypeParam[D]()
-			err := errs.New(FailToCastDataHub{FromType: fromType, ToType: toType})
+			err := errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 			run.errors = append(run.errors, ErrEntry{
 				Index: index,
 				Name:  fmt.Sprintf("LogicTxn#RunForce(logic-%d)", index),
@@ -145,7 +145,7 @@ func (run *LogicTxn) RunOrBlock[D any](logic func(D) errs.Err) *LogicTxn {
 			if !ok {
 				fromType := typeNameOf(run.dataAcc.dataHub)
 				toType := typeNameOfTypeParam[D]()
-				err := errs.New(FailToCastDataHub{FromType: fromType, ToType: toType})
+				err := errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 				run.errors = append(run.errors, ErrEntry{
 					Index: index,
 					Name:  fmt.Sprintf("LogicTxn#RunOrBlock(logic-%d)", index),
@@ -195,7 +195,7 @@ func (run *LogicTxn) EndTxn() errs.Err {
 		run.dataAcc.end()
 		return run.errors[0].Err
 	default:
-		reports := run.dataAcc.dataConnManager.newTxnFailureReports()
+		reports := run.dataAcc.dataConnManager.newTxnFailureReports(errs.Ok())
 		if len(run.errors) == 0 {
 			err := run.dataAcc.dataConnManager.commit(reports)
 			if err.IsNotOk() {

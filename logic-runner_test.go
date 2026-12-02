@@ -499,7 +499,7 @@ func TestOfLogicRunner(t *testing.T) {
 			switch r := err.Reason().(type) {
 			case FailToCreateDataConn:
 				assert.Equal(t, r.Name, "foo")
-				assert.Equal(t, r.DataConnType, "*sabi.SyncDataConn")
+				assert.Equal(t, r.TypeName, "*sabi.SyncDataConn")
 			default:
 				panic(err.Error())
 			}
@@ -542,7 +542,7 @@ func TestOfLogicRunner(t *testing.T) {
 			switch r := err.Reason().(type) {
 			case CreatedDataConnIsNil:
 				assert.Equal(t, r.Name, "foo")
-				assert.Equal(t, r.DataConnType, "*sabi.SyncDataConn")
+				assert.Equal(t, r.TypeName, "*sabi.SyncDataConn")
 			default:
 				panic(err.Error())
 			}
@@ -842,9 +842,9 @@ func TestOfLogicRunner(t *testing.T) {
 			"SyncDataConn#Rollback 1",
 			"SyncDataConn#Rollback 2",
 			"SyncDataConn#OnTxnFailure 1",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:logic error file:logic-runner_test.go line:821}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:logic error file:logic-runner_test.go line:821}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#OnTxnFailure 2",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:logic error file:logic-runner_test.go line:821}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:logic error file:logic-runner_test.go line:821}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Close 2",
 			"SyncDataConn#Close 1",
 			"SyncDataSrc#Close 2",
@@ -909,11 +909,11 @@ func TestOfLogicRunner(t *testing.T) {
 			"SyncDataConn#Rollback 2",
 			"SyncDataConn#Rollback 3",
 			"SyncDataConn#OnTxnFailure 1",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:zzz file:test-doubles_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:PreCommitFailure Err:github.com/sttk/errs.Err {reason:zzz file:test-doubles_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#OnTxnFailure 2",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:zzz file:test-doubles_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:PreCommitFailure Err:github.com/sttk/errs.Err {reason:zzz file:test-doubles_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#OnTxnFailure 3",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:zzz file:test-doubles_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:PreCommitFailure Err:github.com/sttk/errs.Err {reason:zzz file:test-doubles_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Close 3",
 			"SyncDataConn#Close 2",
 			"SyncDataConn#Close 1",
@@ -1123,11 +1123,11 @@ func TestOfLogicRunner(t *testing.T) {
 			"SyncDataConn#Rollback 2 failed",
 			"SyncDataConn#Rollback 3",
 			"SyncDataConn#OnTxnFailure 1",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:??? file:test-doubles_test.go line:***}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:??? file:test-doubles_test.go line:***}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#OnTxnFailure 2",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:??? file:test-doubles_test.go line:***}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:??? file:test-doubles_test.go line:***}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#OnTxnFailure 3",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:??? file:test-doubles_test.go line:***}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:??? file:test-doubles_test.go line:***}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Close 3",
 			"SyncDataConn#Close 2",
 			"SyncDataConn#Close 1",
@@ -1369,10 +1369,10 @@ func TestOfLogicRunner(t *testing.T) {
 			})
 
 			switch r := err.Reason().(type) {
-			case FailToCastDataConn:
+			case FailToCastCreatedDataConn:
 				assert.Equal(t, r.Name, "bar")
-				assert.Equal(t, r.FromDataConnType, "*sabi.SyncDataConn")
-				assert.Equal(t, r.ToDataConnType, "*sabi.AsyncDataConn")
+				assert.Equal(t, r.FromTypeName, "*sabi.SyncDataConn")
+				assert.Equal(t, r.ToTypeName, "*sabi.AsyncDataConn")
 			default:
 				panic(err.Error())
 			}
@@ -1388,7 +1388,7 @@ func TestOfLogicRunner(t *testing.T) {
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
 
-		assert.Equal(t, logger.Logs(), []string{
+		assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
 			"SyncDataSrc#New 1",
 			"SyncDataSrc#New 2",
 			"SyncDataSrc#Setup 1",
@@ -1400,7 +1400,7 @@ func TestOfLogicRunner(t *testing.T) {
 			"SyncDataConn#Close 2",
 			"SyncDataConn#Rollback 1",
 			"SyncDataConn#OnTxnFailure 1",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastCreatedDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-src.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Close 1",
 			"SyncDataSrc#Close 2",
 			"SyncDataSrc#Close 1",
@@ -1524,8 +1524,8 @@ func TestOfLogicRunner(t *testing.T) {
 			switch r := err.Reason().(type) {
 			case FailToCastDataConn:
 				assert.Equal(t, r.Name, "bar")
-				assert.Equal(t, r.FromDataConnType, "*sabi.SyncDataConn")
-				assert.Equal(t, r.ToDataConnType, "*sabi.AsyncDataConn")
+				assert.Equal(t, r.FromTypeName, "*sabi.SyncDataConn")
+				assert.Equal(t, r.ToTypeName, "*sabi.AsyncDataConn")
 			default:
 				panic(err.Error())
 			}
@@ -1553,9 +1553,9 @@ func TestOfLogicRunner(t *testing.T) {
 			"SyncDataConn#Rollback 1",
 			"SyncDataConn#Rollback 2",
 			"SyncDataConn#OnTxnFailure 1",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-conn.go line:152}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-conn.go line:152}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#OnTxnFailure 2",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-conn.go line:152}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-conn.go line:152}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Close 2",
 			"SyncDataConn#Close 1",
 			"SyncDataSrc#Close 2",
@@ -1601,7 +1601,7 @@ func TestOfLogicRunner(t *testing.T) {
 			switch r := err.Reason().(type) {
 			case NoDataSrcToCreateDataConn:
 				assert.Equal(t, r.Name, "xxx")
-				assert.Equal(t, r.DataConnType, "*sabi.SyncDataConn")
+				assert.Equal(t, r.TypeName, "*sabi.SyncDataConn")
 			default:
 				panic(err.Error())
 			}
@@ -1617,7 +1617,7 @@ func TestOfLogicRunner(t *testing.T) {
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
 
-		assert.Equal(t, logger.Logs(), []string{
+		assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
 			"SyncDataSrc#New 1",
 			"SyncDataSrc#New 2",
 			"SyncDataSrc#Setup 1",
@@ -1626,7 +1626,7 @@ func TestOfLogicRunner(t *testing.T) {
 			"SyncDataConn#New 1",
 			"SyncDataConn#Rollback 1",
 			"SyncDataConn#OnTxnFailure 1",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.NoDataSrcToCreateDataConn{Name:xxx TypeName:*sabi.SyncDataConn} file:data-acc.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Close 1",
 			"SyncDataSrc#Close 2",
 			"SyncDataSrc#Close 1",
@@ -1713,8 +1713,8 @@ func TestOfLogicRunner(t *testing.T) {
 
 				switch r := err.Reason().(type) {
 				case FailToCastDataHub:
-					assert.Equal(t, r.FromType, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
-					assert.Equal(t, r.ToType, "sabi.FailToCastData")
+					assert.Equal(t, r.FromTypeName, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
+					assert.Equal(t, r.ToTypeName, "sabi.FailToCastData")
 				default:
 					panic(err.Error())
 				}
@@ -1741,8 +1741,8 @@ func TestOfLogicRunner(t *testing.T) {
 
 				switch r := err.Reason().(type) {
 				case FailToCastDataHub:
-					assert.Equal(t, r.FromType, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
-					assert.Equal(t, r.ToType, "sabi.FailToCastData")
+					assert.Equal(t, r.FromTypeName, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
+					assert.Equal(t, r.ToTypeName, "sabi.FailToCastData")
 				default:
 					panic(err.Error())
 				}
@@ -1839,8 +1839,8 @@ func TestOfLogicRunner(t *testing.T) {
 				err := runner.Txn(FugaFugaFugaLogic)
 				switch r := err.Reason().(type) {
 				case FailToCastDataHub:
-					assert.Equal(t, r.FromType, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
-					assert.Equal(t, r.ToType, "sabi.FailToCastData")
+					assert.Equal(t, r.FromTypeName, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
+					assert.Equal(t, r.ToTypeName, "sabi.FailToCastData")
 				default:
 					panic(err.Error())
 				}
@@ -2317,9 +2317,9 @@ func TestOfLogicRunner(t *testing.T) {
 			"SyncDataConn#Rollback 1 panicked",
 			"SyncDataConn#Rollback 2 panicked",
 			"SyncDataConn#OnTxnFailure 1",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:rollback panicked file:data-conn.go line:***}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:rollback panicked file:data-conn.go line:***}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:run logic error file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:rollback panicked file:data-conn.go line:***}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:run logic error file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:rollback panicked file:data-conn.go line:***}}}]",
 			"SyncDataConn#OnTxnFailure 2",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:rollback panicked file:data-conn.go line:***}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:rollback panicked file:data-conn.go line:***}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:run logic error file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:rollback panicked file:data-conn.go line:***}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:run logic error file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:rollback panicked file:data-conn.go line:***}}}]",
 			"SyncDataConn#Abend 2",
 			"SyncDataConn#Abend 1",
 			"SyncDataSrc#Close 2",

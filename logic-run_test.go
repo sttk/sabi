@@ -298,8 +298,8 @@ func TestLogicRun(t *testing.T) {
 				assert.Equal(t, ee0.Name, "LogicRun#Run(logic-0)")
 				switch r0 := ee0.Err.Reason().(type) {
 				case FailToCastDataHub:
-					assert.Equal(t, r0.FromType, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
-					assert.Equal(t, r0.ToType, "sabi.FailToCastData")
+					assert.Equal(t, r0.FromTypeName, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
+					assert.Equal(t, r0.ToTypeName, "sabi.FailToCastData")
 				default:
 					panic(ee0.Err.Error())
 				}
@@ -343,8 +343,8 @@ func TestLogicRun(t *testing.T) {
 				assert.Equal(t, ee0.Name, "LogicRun#RunForce(logic-0)")
 				switch r0 := ee0.Err.Reason().(type) {
 				case FailToCastDataHub:
-					assert.Equal(t, r0.FromType, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
-					assert.Equal(t, r0.ToType, "sabi.FailToCastData")
+					assert.Equal(t, r0.FromTypeName, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
+					assert.Equal(t, r0.ToTypeName, "sabi.FailToCastData")
 				default:
 					panic(ee0.Err.Error())
 				}
@@ -388,8 +388,8 @@ func TestLogicRun(t *testing.T) {
 				assert.Equal(t, ee0.Name, "LogicRun#RunOrBlock(logic-0)")
 				switch r0 := ee0.Err.Reason().(type) {
 				case FailToCastDataHub:
-					assert.Equal(t, r0.FromType, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
-					assert.Equal(t, r0.ToType, "sabi.FailToCastData")
+					assert.Equal(t, r0.FromTypeName, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
+					assert.Equal(t, r0.ToTypeName, "sabi.FailToCastData")
 				default:
 					panic(ee0.Err.Error())
 				}

@@ -75,7 +75,7 @@ func (runner *LogicRunner) Run[D any](logic func(D) errs.Err) errs.Err {
 	if !ok {
 		fromType := typeNameOf(runner.dataAcc.dataHub)
 		toType := typeNameOfTypeParam[D]()
-		return errs.New(FailToCastDataHub{FromType: fromType, ToType: toType})
+		return errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 	}
 
 	err := runner.dataAcc.begin()
@@ -115,7 +115,7 @@ func (runner *LogicRunner) Txn[D any](logic func(D) errs.Err) errs.Err {
 	if !ok {
 		fromType := typeNameOf(runner.dataAcc.dataHub)
 		toType := typeNameOfTypeParam[D]()
-		return errs.New(FailToCastDataHub{FromType: fromType, ToType: toType})
+		return errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 	}
 
 	err := runner.dataAcc.begin()
