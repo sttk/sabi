@@ -421,10 +421,13 @@ func TestDataConn(t *testing.T) {
 				reports := manager.newTxnFailureReports(errs.Ok())
 				assert.Len(t, reports, 2)
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
 				assert.True(t, err.IsOk())
+				assert.Nil(t, panicked)
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -473,10 +476,13 @@ func TestDataConn(t *testing.T) {
 				reports := manager.newTxnFailureReports(errs.Ok())
 				assert.Len(t, reports, 3)
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
 				assert.True(t, err.IsOk())
+				assert.Nil(t, panicked)
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -523,7 +529,10 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
 				switch r := err.Reason().(type) {
 				case FailToPreCommitDataConn:
 					assert.Len(t, r.Errors, 1)
@@ -534,7 +543,8 @@ func TestDataConn(t *testing.T) {
 					assert.Fail(t, err.Error())
 				}
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -571,7 +581,10 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
 				switch r := err.Reason().(type) {
 				case FailToPreCommitDataConn:
 					assert.Len(t, r.Errors, 2)
@@ -585,7 +598,8 @@ func TestDataConn(t *testing.T) {
 					assert.Fail(t, err.Error())
 				}
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -623,7 +637,10 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
 				switch r := err.Reason().(type) {
 				case FailToPreCommitDataConn:
 					assert.Len(t, r.Errors, 1)
@@ -634,7 +651,8 @@ func TestDataConn(t *testing.T) {
 					assert.Fail(t, err.Error())
 				}
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -672,7 +690,10 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
 				switch r := err.Reason().(type) {
 				case FailToCommitDataConn:
 					assert.Len(t, r.Errors, 1)
@@ -683,7 +704,8 @@ func TestDataConn(t *testing.T) {
 					assert.Fail(t, err.Error())
 				}
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -722,7 +744,10 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
 				switch r := err.Reason().(type) {
 				case FailToCommitDataConn:
 					assert.Len(t, r.Errors, 2)
@@ -736,7 +761,8 @@ func TestDataConn(t *testing.T) {
 					assert.Fail(t, err.Error())
 				}
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -776,7 +802,10 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
 				switch r := err.Reason().(type) {
 				case FailToCommitDataConn:
 					assert.Len(t, r.Errors, 1)
@@ -787,7 +816,8 @@ func TestDataConn(t *testing.T) {
 					assert.Fail(t, err.Error())
 				}
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -828,7 +858,10 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
 				switch r := err.Reason().(type) {
 				case FailToPostCommitDataConn:
 					assert.Len(t, r.Errors, 2)
@@ -842,7 +875,8 @@ func TestDataConn(t *testing.T) {
 					assert.Fail(t, err.Error())
 				}
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -884,7 +918,10 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
 				switch r := err.Reason().(type) {
 				case FailToPostCommitDataConn:
 					assert.Len(t, r.Errors, 2)
@@ -898,7 +935,8 @@ func TestDataConn(t *testing.T) {
 					assert.Fail(t, err.Error())
 				}
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -940,7 +978,10 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
 				switch r := err.Reason().(type) {
 				case FailToPostCommitDataConn:
 					assert.Len(t, r.Errors, 1)
@@ -951,7 +992,8 @@ func TestDataConn(t *testing.T) {
 					assert.Fail(t, err.Error())
 				}
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -999,7 +1041,10 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
 				switch r := err.Reason().(type) {
 				case FailToPostCommitDataConn:
 					assert.Len(t, r.Errors, 1)
@@ -1010,7 +1055,8 @@ func TestDataConn(t *testing.T) {
 					assert.Fail(t, err.Error())
 				}
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -1058,7 +1104,10 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
 				switch r := err.Reason().(type) {
 				case FailToCommitDataConn:
 					assert.Len(t, r.Errors, 1)
@@ -1069,7 +1118,8 @@ func TestDataConn(t *testing.T) {
 					assert.Fail(t, err.Error())
 				}
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -1110,7 +1160,10 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
 				switch r := err.Reason().(type) {
 				case FailToCommitDataConn:
 					assert.Len(t, r.Errors, 1)
@@ -1121,7 +1174,8 @@ func TestDataConn(t *testing.T) {
 					assert.Fail(t, err.Error())
 				}
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -1162,10 +1216,13 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
 				assert.True(t, err.IsOk())
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -1205,7 +1262,10 @@ func TestDataConn(t *testing.T) {
 
 				reports := manager.newTxnFailureReports(errs.Ok())
 
-				err = manager.commit(reports)
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
 				switch r := err.Reason().(type) {
 				case FailToCommitDataConn:
 					assert.Len(t, r.Errors, 1)
@@ -1216,7 +1276,8 @@ func TestDataConn(t *testing.T) {
 					assert.Fail(t, err.Error())
 				}
 
-				manager.rollback(reports)
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -1358,7 +1419,10 @@ func TestDataConn(t *testing.T) {
 				assert.True(t, err.IsOk())
 
 				reports := manager.newTxnFailureReports(errs.Ok())
-				manager.rollback(reports)
+
+				var panicked any
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -1395,7 +1459,10 @@ func TestDataConn(t *testing.T) {
 				assert.True(t, err.IsOk())
 
 				reports := manager.newTxnFailureReports(errs.Ok())
-				manager.rollback(reports)
+
+				var panicked any
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -1432,7 +1499,10 @@ func TestDataConn(t *testing.T) {
 				assert.True(t, err.IsOk())
 
 				reports := manager.newTxnFailureReports(errs.Ok())
-				manager.rollback(reports)
+
+				var panicked any
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
@@ -1469,7 +1539,10 @@ func TestDataConn(t *testing.T) {
 				assert.True(t, err.IsOk())
 
 				reports := manager.newTxnFailureReports(errs.Ok())
-				manager.rollback(reports)
+
+				var panicked any
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
 			}()
 
 			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{

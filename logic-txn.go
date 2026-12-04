@@ -197,14 +197,14 @@ func (run *LogicTxn) EndTxn() errs.Err {
 	default:
 		reports := run.dataAcc.dataConnManager.newTxnFailureReports(errs.Ok())
 		if len(run.errors) == 0 {
-			err := run.dataAcc.dataConnManager.commit(reports)
+			err, panicked := run.dataAcc.dataConnManager.commit(reports)
 			if err.IsNotOk() {
-				run.dataAcc.dataConnManager.rollback(reports)
+				run.dataAcc.dataConnManager.rollback(reports, panicked)
 			}
 			run.dataAcc.end()
 			return err
 		} else {
-			run.dataAcc.dataConnManager.rollback(reports)
+			run.dataAcc.dataConnManager.rollback(reports, nil)
 			run.dataAcc.end()
 			return errs.New(FailToRunLogic{Errors: run.errors})
 		}
