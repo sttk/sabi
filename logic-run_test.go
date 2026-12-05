@@ -475,6 +475,58 @@ func TestLogicRun(t *testing.T) {
 		})
 	})
 
+	t.Run("abnormal: Run", func(t *testing.T) {
+		logger := NewLogger()
+
+		func() {
+			runner := NewLogicRunner(NewDataHub(func(acc *DataAcc) any {
+				return acc
+			}))
+			defer runner.Close()
+
+			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
+			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.False(t, runner.dataAcc.fixed)
+
+			runner.dataAcc.localDataSrcManager.isAbnormal = true
+
+			runner.
+				Start().
+				Run(func(data *DataAcc) errs.Err {
+					data.GetDataConn[*SyncDataConn]("foo")
+					data.GetDataConn[*SyncDataConn]("bar")
+					return errs.Ok()
+				}).
+				End()
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 2)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 2)
+			assert.Len(t, runner.dataAcc.dataConnMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.True(t, runner.dataAcc.fixed) // because abnormal
+		}()
+
+		assert.Equal(t, logger.Logs(), []string{
+			"SyncDataSrc#New 1",
+			"SyncDataSrc#New 2",
+			"SyncDataSrc#Setup 1",
+			"SyncDataSrc#Setup 2",
+			"SyncDataSrc#Close 2",
+			"SyncDataSrc#Close 1",
+		})
+	})
+
 	t.Run("panic: RunForce", func(t *testing.T) {
 		logger := NewLogger()
 
@@ -542,6 +594,58 @@ func TestLogicRun(t *testing.T) {
 		})
 	})
 
+	t.Run("abnormal: RunForce", func(t *testing.T) {
+		logger := NewLogger()
+
+		func() {
+			runner := NewLogicRunner(NewDataHub(func(acc *DataAcc) any {
+				return acc
+			}))
+			defer runner.Close()
+
+			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
+			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.False(t, runner.dataAcc.fixed)
+
+			runner.dataAcc.localDataSrcManager.isAbnormal = true
+
+			runner.
+				Start().
+				RunForce(func(data *DataAcc) errs.Err {
+					data.GetDataConn[*SyncDataConn]("foo")
+					data.GetDataConn[*SyncDataConn]("bar")
+					return errs.Ok()
+				}).
+				End()
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 2)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 2)
+			assert.Len(t, runner.dataAcc.dataConnMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.True(t, runner.dataAcc.fixed) // because abnormal
+		}()
+
+		assert.Equal(t, logger.Logs(), []string{
+			"SyncDataSrc#New 1",
+			"SyncDataSrc#New 2",
+			"SyncDataSrc#Setup 1",
+			"SyncDataSrc#Setup 2",
+			"SyncDataSrc#Close 2",
+			"SyncDataSrc#Close 1",
+		})
+	})
+
 	t.Run("panic: RunOrBlock", func(t *testing.T) {
 		logger := NewLogger()
 
@@ -604,6 +708,58 @@ func TestLogicRun(t *testing.T) {
 			"Run the logic but panicked",
 			"SyncDataConn#Abend 2",
 			"SyncDataConn#Abend 1",
+			"SyncDataSrc#Close 2",
+			"SyncDataSrc#Close 1",
+		})
+	})
+
+	t.Run("abnormal: RunForce", func(t *testing.T) {
+		logger := NewLogger()
+
+		func() {
+			runner := NewLogicRunner(NewDataHub(func(acc *DataAcc) any {
+				return acc
+			}))
+			defer runner.Close()
+
+			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
+			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.False(t, runner.dataAcc.fixed)
+
+			runner.dataAcc.localDataSrcManager.isAbnormal = true
+
+			runner.
+				Start().
+				RunOrBlock(func(data *DataAcc) errs.Err {
+					data.GetDataConn[*SyncDataConn]("foo")
+					data.GetDataConn[*SyncDataConn]("bar")
+					return errs.Ok()
+				}).
+				End()
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 2)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 2)
+			assert.Len(t, runner.dataAcc.dataConnMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.True(t, runner.dataAcc.fixed) // because abnormal
+		}()
+
+		assert.Equal(t, logger.Logs(), []string{
+			"SyncDataSrc#New 1",
+			"SyncDataSrc#New 2",
+			"SyncDataSrc#Setup 1",
+			"SyncDataSrc#Setup 2",
 			"SyncDataSrc#Close 2",
 			"SyncDataSrc#Close 1",
 		})

@@ -36,7 +36,7 @@ type /* error reasons */ (
 		ToTypeName string
 	}
 
-	/// AbnormalState represents that the data hub is in an abnormal state and cannot be used.
+	// AbnormalState represents that the data hub is in an abnormal state and cannot be used.
 	AbnormalState struct{}
 )
 
@@ -103,8 +103,10 @@ func (acc *DataAcc) disuses(name string) {
 		return
 	}
 
-	if cont, ok := acc.dataSrcMap[name]; ok {
-		if cont.local {
+	if cont, ok := acc.dataSrcMap[name]; ok && cont.local {
+		if cont, ok = globalDataSrcManager.getReadyDs(name); ok {
+			acc.dataSrcMap[name] = cont
+		} else {
 			delete(acc.dataSrcMap, name)
 		}
 	}
@@ -152,17 +154,6 @@ func (acc *DataAcc) begin() errs.Err {
 
 	acc.localDataSrcManager.copyDsReadyToMap(acc.dataSrcMap)
 	return errs.Ok()
-}
-
-func (acc *DataAcc) commitOrRollback(err errs.Err) errs.Err {
-	reports := acc.dataConnManager.newTxnFailureReports(err)
-	if err.IsOk() {
-		err = acc.dataConnManager.commit(reports)
-	}
-	if err.IsNotOk() {
-		acc.dataConnManager.rollback(reports)
-	}
-	return err
 }
 
 func (acc *DataAcc) end() {

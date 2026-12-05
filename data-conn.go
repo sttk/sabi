@@ -186,7 +186,7 @@ func (mgr *dataConnManager) newTxnFailureReports(logicErr errs.Err) []TxnFailure
 	return lst
 }
 
-func (mgr *dataConnManager) commit(reports []TxnFailureReport) errs.Err {
+func (mgr *dataConnManager) commit(reports []TxnFailureReport) (err errs.Err, panicked any) {
 	ag := AsyncGroup{}
 	iRep := 0
 	for i := range mgr.list {
@@ -196,7 +196,12 @@ func (mgr *dataConnManager) commit(reports []TxnFailureReport) errs.Err {
 		ag.name = mgr.list[i].name
 		ag.index = iRep
 		iRep++
-		if err := mgr.list[i].conn.PreCommit(&ag); err.IsNotOk() {
+		var p any
+		err, p = callSafely(&ag, PanicInPreCommit, mgr.list[i].conn.PreCommit)
+		if p != nil && panicked == nil {
+			panicked = p
+		}
+		if err.IsNotOk() {
 			ag.addErr(ag.index, ag.name, err)
 			break
 		}
@@ -208,7 +213,7 @@ func (mgr *dataConnManager) commit(reports []TxnFailureReport) errs.Err {
 			idx := errors[i].Index
 			reports[idx].Cause = TxnFailureCause{State: PreCommitFailure, Err: errors[i].Err}
 		}
-		return errs.New(FailToPreCommitDataConn{Errors: errors})
+		return errs.New(FailToPreCommitDataConn{Errors: errors}), panicked
 	}
 
 	ag = AsyncGroup{}
@@ -220,8 +225,22 @@ func (mgr *dataConnManager) commit(reports []TxnFailureReport) errs.Err {
 		ag.name = mgr.list[i].name
 		ag.index = iRep
 		iRep++
-		if !mgr.list[i].conn.IsCommitted() {
-			if err := mgr.list[i].conn.Commit(&ag); err.IsNotOk() {
+		var p any
+		var committed bool
+		committed, err, p = isCommittedSafely(mgr.list[i].conn, ag.name)
+		if p != nil && panicked == nil {
+			panicked = p
+		}
+		if err.IsNotOk() {
+			ag.addErr(ag.index, ag.name, err)
+			break
+		}
+		if !committed {
+			err, p = callSafely(&ag, PanicInCommit, mgr.list[i].conn.Commit)
+			if p != nil && panicked == nil {
+				panicked = p
+			}
+			if err.IsNotOk() {
 				ag.addErr(ag.index, ag.name, err)
 				break
 			}
@@ -234,7 +253,7 @@ func (mgr *dataConnManager) commit(reports []TxnFailureReport) errs.Err {
 			idx := errors[i].Index
 			reports[idx].Cause = TxnFailureCause{State: CommitFailure, Err: errors[i].Err}
 		}
-		return errs.New(FailToCommitDataConn{Errors: errors})
+		return errs.New(FailToCommitDataConn{Errors: errors}), panicked
 	}
 
 	mgr.committed = true
@@ -248,7 +267,12 @@ func (mgr *dataConnManager) commit(reports []TxnFailureReport) errs.Err {
 		ag.name = mgr.list[i].name
 		ag.index = iRep
 		iRep++
-		if err := mgr.list[i].conn.PostCommit(&ag); err.IsNotOk() {
+		var p any
+		err, p = callSafely(&ag, PanicInPostCommit, mgr.list[i].conn.PostCommit)
+		if p != nil && panicked == nil {
+			panicked = p
+		}
+		if err.IsNotOk() {
 			ag.addErr(ag.index, ag.name, err)
 			// don't break
 		}
@@ -260,14 +284,14 @@ func (mgr *dataConnManager) commit(reports []TxnFailureReport) errs.Err {
 			idx := errors[i].Index
 			reports[idx].Cause = TxnFailureCause{State: PostCommitFailure, Err: errors[i].Err}
 		}
-		return errs.New(FailToPostCommitDataConn{Errors: errors})
+		return errs.New(FailToPostCommitDataConn{Errors: errors}), panicked
 	}
 
-	return errs.Ok()
+	return errs.Ok(), nil
 }
 
-func (mgr *dataConnManager) rollback(reports []TxnFailureReport) {
-	var firstPanic any
+func (mgr *dataConnManager) rollback(reports []TxnFailureReport, panicked any) (firstPanic any) {
+	firstPanic = panicked
 
 	ag := AsyncGroup{}
 	iRep := 0
@@ -278,7 +302,13 @@ func (mgr *dataConnManager) rollback(reports []TxnFailureReport) {
 		ag.name = mgr.list[i].name
 		ag.index = iRep
 		iRep++
-		if mgr.list[i].conn.IsCommitted() {
+		committed, err, p := isCommittedSafely(mgr.list[i].conn, ag.name)
+		if p != nil && firstPanic == nil {
+			firstPanic = p
+		}
+		if err.IsNotOk() {
+			ag.addErr(ag.index, ag.name, err)
+		} else if committed {
 			if reports[ag.index].Cause.State == NoneByUncommitted {
 				reports[ag.index].Cause.State = NoneByCommitted
 			}
@@ -288,19 +318,19 @@ func (mgr *dataConnManager) rollback(reports []TxnFailureReport) {
 			continue
 		}
 
-		err, p := rollbackSafely(mgr.list[i].conn, &ag)
+		err, p = rollbackSafely(mgr.list[i].conn, &ag)
+		if p != nil && firstPanic == nil {
+			firstPanic = p
+		}
 		if err.IsNotOk() {
 			ag.addErr(ag.index, ag.name, err)
 		} else {
 			reports[ag.index].Rollback.State = NoneByRolledBack
 		}
-		if p != nil && firstPanic == nil {
-			firstPanic = p
-		}
 	}
 	errors := ag.join()
 
-	for i := range errors {
+	for i := len(errors) - 1; i >= 0; i-- {
 		idx := errors[i].Index
 		reports[idx].Rollback = TxnFailureRollback{State: RollbackFailure, Err: errors[i].Err}
 	}
@@ -309,38 +339,15 @@ func (mgr *dataConnManager) rollback(reports []TxnFailureReport) {
 	for i := range mgr.list {
 		if mgr.list[i].conn != nil {
 			repsCopy := slices.Clone(reports)
-			if p := onTxnFailureSafely(mgr.list[i].conn, &ag, repsCopy); p != nil && firstPanic == nil {
+			p := onTxnFailureSafely(mgr.list[i].conn, &ag, repsCopy)
+			if p != nil && firstPanic == nil {
 				firstPanic = p
 			}
 		}
 	}
 	_ = ag.join()
 
-	if firstPanic != nil {
-		panic(firstPanic)
-	}
-}
-
-func rollbackSafely(dc DataConn, ag *AsyncGroup) (err errs.Err, recovered any) {
-	defer func() {
-		if p := recover(); p != nil {
-			recovered = p
-			err = errs.New(p)
-		}
-	}()
-
-	return dc.Rollback(ag), nil
-}
-
-func onTxnFailureSafely(dc DataConn, ag *AsyncGroup, reports []TxnFailureReport) (recovered any) {
-	defer func() {
-		if p := recover(); p != nil {
-			recovered = p
-		}
-	}()
-
-	dc.OnTxnFailure(ag, reports)
-	return nil
+	return firstPanic
 }
 
 func (mgr *dataConnManager) close() {
@@ -367,17 +374,6 @@ func (mgr *dataConnManager) close() {
 	}
 }
 
-func closeSafely(dc DataConn) (recovered any) {
-	defer func() {
-		if p := recover(); p != nil {
-			recovered = p
-		}
-	}()
-
-	dc.Close()
-	return nil
-}
-
 func (mgr *dataConnManager) abend() {
 	clear(mgr.indexMap)
 
@@ -390,15 +386,4 @@ func (mgr *dataConnManager) abend() {
 	mgr.list = nil
 	mgr.orderedCount = 0
 	mgr.committed = false
-}
-
-func abendSafely(dc DataConn) (recovered any) {
-	defer func() {
-		if p := recover(); p != nil {
-			recovered = p
-		}
-	}()
-
-	dc.Abend()
-	return nil
 }

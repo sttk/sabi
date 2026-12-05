@@ -123,15 +123,24 @@ func (runner *LogicRunner) Txn[D any](logic func(D) errs.Err) errs.Err {
 		return err
 	}
 
-	defer func() {
-		if p := recover(); p != nil {
-			runner.dataAcc.abend()
-			panic(p)
-		}
-	}()
+	var firstPanic any
+	err, firstPanic = runLogicSafely(data, "logic", logic)
 
-	err = logic(data)
-	err = runner.dataAcc.commitOrRollback(err)
+	reports := runner.dataAcc.dataConnManager.newTxnFailureReports(err)
+
+	if err.IsOk() {
+		err, firstPanic = runner.dataAcc.dataConnManager.commit(reports)
+	}
+
+	if err.IsNotOk() {
+		firstPanic = runner.dataAcc.dataConnManager.rollback(reports, firstPanic)
+	}
+
+	if firstPanic != nil {
+		runner.dataAcc.abend()
+		panic(firstPanic)
+	}
+
 	runner.dataAcc.end()
 	return err
 }
