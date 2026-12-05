@@ -131,7 +131,16 @@ func (runner *LogicRunner) Txn[D any](logic func(D) errs.Err) errs.Err {
 	}()
 
 	err = logic(data)
-	err = runner.dataAcc.commitOrRollback(err)
+
+	reports := runner.dataAcc.dataConnManager.newTxnFailureReports(err)
+	var panicked any
+	if err.IsOk() {
+		err, panicked = runner.dataAcc.dataConnManager.commit(reports)
+	}
+	if err.IsNotOk() {
+		runner.dataAcc.dataConnManager.rollback(reports, panicked)
+	}
+
 	runner.dataAcc.end()
 	return err
 }

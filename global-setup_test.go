@@ -201,7 +201,7 @@ func TestGlobals(t *testing.T) {
 			switch rsn := err.Reason().(type) {
 			case FailToSetupGlobalDataSrcs:
 				assert.Len(t, rsn.Errors, 1)
-				assert.Equal(t, rsn.Errors[0].Index, 0)
+				assert.Equal(t, rsn.Errors[0].Index, 1)
 				assert.Equal(t, rsn.Errors[0].Name, "bar")
 				assert.Equal(t, rsn.Errors[0].Err.Reason(), "XXX")
 			default:

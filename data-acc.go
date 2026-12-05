@@ -154,18 +154,6 @@ func (acc *DataAcc) begin() errs.Err {
 	return errs.Ok()
 }
 
-func (acc *DataAcc) commitOrRollback(err errs.Err) errs.Err {
-	reports := acc.dataConnManager.newTxnFailureReports(err)
-	var panicked any
-	if err.IsOk() {
-		err, panicked = acc.dataConnManager.commit(reports)
-	}
-	if err.IsNotOk() {
-		acc.dataConnManager.rollback(reports, panicked)
-	}
-	return err
-}
-
 func (acc *DataAcc) end() {
 	clear(acc.dataConnMap)
 	acc.dataConnManager.close()

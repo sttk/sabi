@@ -27,6 +27,8 @@ const (
 	PanicInPostCommit
 	// PanicInRollback indicates that a panic occurred in Rollback of a data connection.
 	PanicInRollback
+	// PanicInSetup indicates that a panic occurred in Setup of a data source.
+	PanicInSetup
 )
 
 // String returns the string representation of the PanicPhase.
@@ -47,6 +49,8 @@ func (phase PanicPhase) String() string {
 		return "PanicInPostCommit"
 	case PanicInRollback:
 		return "PanicInRollback"
+	case PanicInSetup:
+		return "PanicInSetup"
 	default:
 		return fmt.Sprintf("PanicPhase(%d)", uint(phase))
 	}
@@ -54,8 +58,8 @@ func (phase PanicPhase) String() string {
 
 type /* error reasons */ (
 	// Panicked represents an error reason indicating that a panic occurred in the goroutine that
-	// called a method of a data connection (e.g., PreCommit, Commit, PostCommit, or Rollback) and
-	// was recovered.
+	// called a method of a data connection (e.g., PreCommit, Commit, PostCommit, or Rollback), a
+	// method of a data source (Setup), or the business logic, and was recovered.
 	Panicked struct {
 		// Phase is the phase in which the panic occurred.
 		Phase PanicPhase
@@ -172,4 +176,19 @@ func abendSafely(dc DataConn) {
 	}()
 
 	dc.Abend()
+}
+
+func closeDataSrcSafely(ds DataSrc) (recovered any) {
+	if ds == nil {
+		return nil
+	}
+
+	defer func() {
+		if r := recover(); r != nil {
+			recovered = r
+		}
+	}()
+
+	ds.Close()
+	return nil
 }

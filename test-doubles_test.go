@@ -23,6 +23,7 @@ const (
 	Fail_Rollback
 
 	Fail_PreCommitPanicked
+	Fail_IsCommittedPanicked
 	Fail_CommitPanicked
 	Fail_PostCommitPanicked
 	Fail_RollbackPanicked
@@ -90,6 +91,9 @@ func (conn *SyncDataConn) PostCommit(ag *AsyncGroup) errs.Err {
 }
 
 func (conn *SyncDataConn) IsCommitted() bool {
+	if conn.fail == Fail_IsCommittedPanicked {
+		conn.logger.PushBack(fmt.Sprintf("SyncDataConn#IsCommitted %d panicked", conn.id))
+	}
 	return conn.committed
 }
 
@@ -320,6 +324,10 @@ func (ds *SyncDataSrc) Setup(ag *AsyncGroup) errs.Err {
 }
 
 func (ds *SyncDataSrc) Close() {
+	if ds.fail == Fail_CloseDsPanicked {
+		ds.logger.PushBack(fmt.Sprintf("SyncDataSrc#Close %d panicked", ds.id))
+		panic("close panicked")
+	}
 	ds.logger.PushBack(fmt.Sprintf("SyncDataSrc#Close %d", ds.id))
 }
 
