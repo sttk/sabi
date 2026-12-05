@@ -180,10 +180,20 @@ func (mgr *dataSrcManager) setup() (errors []ErrEntry) {
 	nDone := 0
 	ag := AsyncGroup{}
 
+	dedup := make(map[string]struct{}, len(mgr.listReady)+len(mgr.listUnready))
+	for i := range mgr.listReady {
+		dedup[mgr.listReady[i].name] = struct{}{}
+	}
+
 	for i := range mgr.listUnready {
 		if mgr.listUnready[i].ds == nil {
 			continue
 		}
+		if _, ok := dedup[mgr.listUnready[i].name]; ok {
+			mgr.listUnready[i].ds = nil
+			continue
+		}
+		dedup[mgr.listUnready[i].name] = struct{}{}
 		ag.name = mgr.listUnready[i].name
 		ag.index = i
 		nDone = i + 1
@@ -252,6 +262,11 @@ func (mgr *dataSrcManager) setupWithOrder(names []string) (errors []ErrEntry) {
 	nDone := 0
 	ag := AsyncGroup{}
 
+	dedup := make(map[string]struct{}, len(mgr.listReady)+len(mgr.listUnready))
+	for i := range mgr.listReady {
+		dedup[mgr.listReady[i].name] = struct{}{}
+	}
+
 	for orderIndex, listIndexPlusOffset := range orderedIndexes {
 		if listIndexPlusOffset <= 0 { // Ignore unset
 			continue
@@ -260,6 +275,11 @@ func (mgr *dataSrcManager) setupWithOrder(names []string) (errors []ErrEntry) {
 		//if mgr.listUnready[listIndex].ds == nil { // impossible
 		//	continue
 		//}
+		if _, ok := dedup[mgr.listUnready[listIndex].name]; ok {
+			mgr.listUnready[listIndex].ds = nil
+			continue
+		}
+		dedup[mgr.listUnready[listIndex].name] = struct{}{}
 		ag.name = mgr.listUnready[listIndex].name
 		ag.index = listIndex
 		nDone = orderIndex + 1
