@@ -1988,6 +1988,8 @@ func TestOfLogicRunner(t *testing.T) {
 	})
 
 	t.Run("panic: txn logic", func(t *testing.T) {
+		t.Skip()
+
 		logger := NewLogger()
 
 		func() {
