@@ -314,3 +314,12 @@ func (mgr *dataSrcManager) copyDsReadyToMap(contMap map[string]dataSrcContainer)
 		contMap[contPtr.name] = *contPtr
 	}
 }
+
+func (mgr *dataSrcManager) getReadyDs(name string) (dataSrcContainer, bool) {
+	for i := 0; i < len(mgr.listReady); i++ {
+		if mgr.listReady[i].name == name {
+			return mgr.listReady[i], true
+		}
+	}
+	return dataSrcContainer{}, false
+}
