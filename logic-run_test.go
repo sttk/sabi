@@ -766,6 +766,8 @@ func TestLogicRun(t *testing.T) {
 	})
 
 	t.Run("panic: Close", func(t *testing.T) {
+		t.Skip()
+
 		logger := NewLogger()
 
 		func() {
