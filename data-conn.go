@@ -350,18 +350,16 @@ func (mgr *dataConnManager) rollback(reports []TxnFailureReport, panicked any) (
 	return firstPanic
 }
 
-func (mgr *dataConnManager) close() {
+func (mgr *dataConnManager) close() (panicked any) {
 	clear(mgr.indexMap)
 	for i := 0; i < mgr.orderedCount; i++ {
 		mgr.indexMap[mgr.list[i].name] = i
 	}
 
-	var firstPanic any
-
 	for i := len(mgr.list) - 1; i >= 0; i-- {
 		if mgr.list[i].conn != nil {
-			if p := closeSafely(mgr.list[i].conn); p != nil && firstPanic == nil {
-				firstPanic = p
+			if p := closeSafely(mgr.list[i].conn); p != nil && panicked == nil {
+				panicked = p
 			}
 			mgr.list[i].conn = nil
 		}
@@ -369,9 +367,7 @@ func (mgr *dataConnManager) close() {
 	mgr.list = mgr.list[0:mgr.orderedCount]
 	mgr.committed = false
 
-	if firstPanic != nil {
-		panic(firstPanic)
-	}
+	return panicked
 }
 
 func (mgr *dataConnManager) abend() {
