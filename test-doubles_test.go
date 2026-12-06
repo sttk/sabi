@@ -29,6 +29,7 @@ const (
 	Fail_RollbackPanicked
 	Fail_OnTxnFailurePanicked
 	Fail_ClosePanicked
+	Fail_AbendPanicked
 
 	Fail_PreCommitBecomeCommitted
 )
@@ -93,6 +94,7 @@ func (conn *SyncDataConn) PostCommit(ag *AsyncGroup) errs.Err {
 func (conn *SyncDataConn) IsCommitted() bool {
 	if conn.fail == Fail_IsCommittedPanicked {
 		conn.logger.PushBack(fmt.Sprintf("SyncDataConn#IsCommitted %d panicked", conn.id))
+		panic("isCommitted panicked")
 	}
 	return conn.committed
 }
@@ -116,7 +118,7 @@ func (conn *SyncDataConn) OnTxnFailure(ag *AsyncGroup, reports []TxnFailureRepor
 	}
 	conn.logger.PushBack(
 		fmt.Sprintf("SyncDataConn#OnTxnFailure %d", conn.id),
-		fmt.Sprintf("TxnFailureReport=%+v", reports),
+		fmt.Sprintf("TxnFailureReport=%s", printTxnFailureReports(reports)),
 	)
 }
 
@@ -129,6 +131,10 @@ func (conn *SyncDataConn) Close() {
 }
 
 func (conn *SyncDataConn) Abend() {
+	if conn.fail == Fail_AbendPanicked {
+		conn.logger.PushBack(fmt.Sprintf("SyncDataConn#Abend %d panicked", conn.id))
+		panic("abend panicked")
+	}
 	conn.logger.PushBack(fmt.Sprintf("SyncDataConn#Abend %d", conn.id))
 }
 
@@ -202,6 +208,10 @@ func (conn *AsyncDataConn) PostCommit(ag *AsyncGroup) errs.Err {
 }
 
 func (conn *AsyncDataConn) IsCommitted() bool {
+	if conn.fail == Fail_IsCommittedPanicked {
+		conn.logger.PushBack(fmt.Sprintf("AsyncDataConn#IsCommitted %d panicked", conn.id))
+		panic("isCommitted panicked")
+	}
 	return conn.committed
 }
 
@@ -230,7 +240,7 @@ func (conn *AsyncDataConn) OnTxnFailure(ag *AsyncGroup, reports []TxnFailureRepo
 		}
 		conn.logger.PushBack(
 			fmt.Sprintf("AsyncDataConn#OnTxnFailure %d", conn.id),
-			fmt.Sprintf("TxnFailureReport=%+v", reports),
+			fmt.Sprintf("TxnFailureReport=%s", printTxnFailureReports(reports)),
 		)
 		return errs.Ok()
 	})
@@ -246,6 +256,10 @@ func (conn *AsyncDataConn) Close() {
 }
 
 func (conn *AsyncDataConn) Abend() {
+	if conn.fail == Fail_AbendPanicked {
+		conn.logger.PushBack(fmt.Sprintf("AsyncDataConn#Abend %d panicked", conn.id))
+		panic("abend panicked")
+	}
 	conn.logger.PushBack(fmt.Sprintf("AsyncDataConn#Abend %d", conn.id))
 }
 
@@ -289,7 +303,7 @@ func (conn *NoCommitDataConn) Rollback(ag *AsyncGroup) errs.Err {
 
 func (conn *NoCommitDataConn) OnTxnFailure(ag *AsyncGroup, reports []TxnFailureReport) {
 	conn.logger.PushBack(fmt.Sprintf("NoCommitDataConn#OnTxnFailure %d", conn.id))
-	conn.logger.PushBack(fmt.Sprintf("TxnFailureReport=%+v", reports))
+	conn.logger.PushBack(fmt.Sprintf("TxnFailureReport=%s", printTxnFailureReports(reports)))
 }
 
 func (conn *NoCommitDataConn) Close() {

@@ -2,11 +2,13 @@ package sabi
 
 import (
 	"container/list"
+	"fmt"
 	"regexp"
 	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/sttk/errs"
 )
 
 type Logger struct {
@@ -59,6 +61,46 @@ func blackOutLineNo(s string) string {
 	return blackOutLineNoRe.ReplaceAllString(s, " line:***")
 }
 
+func printErr(err errs.Err) string {
+	if err.IsOk() {
+		return err.Error()
+	}
+	switch r := err.Reason().(type) {
+	case Panicked:
+		s := "github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{"
+		s += fmt.Sprintf("Phase:%s Name:%s Payload:%s Stack:*****", r.Phase, r.Name, r.Payload)
+		s += fmt.Sprintf(" file:%s line:%d}", err.File(), err.Line())
+		return s
+	case ThreadPanicked:
+		s := "github.com/sttk/errs.Err {reason:github.com/sttk/sabi.ThreadPanicked{"
+		s += fmt.Sprintf("Payload:%s Stack:*****", r.Payload)
+		s += fmt.Sprintf(" file:%s line:%d}", err.File(), err.Line())
+		return s
+	default:
+		return err.Error()
+	}
+}
+
+func printTxnFailureReport(r TxnFailureReport) string {
+	s := "{DataConnName:" + r.DataConnName + " DataConnType:" + r.DataConnType
+	s += fmt.Sprintf(" Cause:{State:%v Err:%s}", r.Cause.State, printErr(r.Cause.Err))
+	s += fmt.Sprintf(" Rollback:{State:%v Err:%s}", r.Rollback.State, printErr(r.Rollback.Err))
+	s += "}"
+	return s
+}
+
+func printTxnFailureReports(reports []TxnFailureReport) string {
+	s := "["
+	for i, r := range reports {
+		if i > 0 {
+			s += " "
+		}
+		s += printTxnFailureReport(r)
+	}
+	s += "]"
+	return s
+}
+
 func TestBlackOutLineNo(t *testing.T) {
 	t.Run("Simple replacement / single replacement", func(t *testing.T) {
 		assert.Equal(t, blackOutLineNo("{file:aaa.go line:123}"), "{file:aaa.go line:***}")
@@ -80,5 +122,44 @@ func TestBlackOutLineNo(t *testing.T) {
 		expected := "TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:PostCommitFailure Err:github.com/sttk/errs.Err {reason:!!! file:test-commons_test.go line:***}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.AsyncDataConn Cause:{State:PostCommitFailure Err:github.com/sttk/errs.Err {reason:!!! file:test-commons_test.go line:***}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}}]"
 
 		assert.Equal(t, blackOutLineNo(input), expected)
+	})
+}
+
+func TestPrintTxnFailureReports(t *testing.T) {
+	type FailToDoSomething struct {
+		Name string
+	}
+
+	t.Run("normal Err", func(t *testing.T) {
+		err1 := errs.New(FailToDoSomething{Name: "foo"})
+		err2 := errs.New(FailToDoSomething{Name: "bar"})
+
+		reports := make([]TxnFailureReport, 2)
+		reports[0] = newTxnFailureReport("foo", "*DataConnType1", err1)
+		reports[1] = newTxnFailureReport("bar", "*DataConnType2", err2)
+
+		assert.Equal(t, printTxnFailureReports(reports), "[{DataConnName:foo DataConnType:*DataConnType1 Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToDoSomething{Name:foo} file:test-utils_test.go line:134}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*DataConnType2 Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToDoSomething{Name:bar} file:test-utils_test.go line:135}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}}]")
+	})
+
+	t.Run("ThreadPanicked Err", func(t *testing.T) {
+		err1 := errs.New(ThreadPanicked{Payload: "panic1", Stack: "stack2"})
+		err2 := errs.New(ThreadPanicked{Payload: "panic2", Stack: "stack2"})
+
+		reports := make([]TxnFailureReport, 2)
+		reports[0] = newTxnFailureReport("foo", "*DataConnType1", err1)
+		reports[1] = newTxnFailureReport("bar", "*DataConnType2", err2)
+
+		assert.Equal(t, printTxnFailureReports(reports), "[{DataConnName:foo DataConnType:*DataConnType1 Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.ThreadPanicked{Payload:panic1 Stack:***** file:test-utils_test.go line:145}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*DataConnType2 Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.ThreadPanicked{Payload:panic2 Stack:***** file:test-utils_test.go line:146}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}}]")
+	})
+
+	t.Run("Panicked Err", func(t *testing.T) {
+		err1 := errs.New(Panicked{Phase: PanicInLogic, Name: "foo", Payload: "panic1", Stack: "stack2"})
+		err2 := errs.New(Panicked{Phase: PanicInLogic, Name: "bar", Payload: "panic2", Stack: "stack2"})
+
+		reports := make([]TxnFailureReport, 2)
+		reports[0] = newTxnFailureReport("foo", "*DataConnType1", err1)
+		reports[1] = newTxnFailureReport("bar", "*DataConnType2", err2)
+
+		assert.Equal(t, printTxnFailureReports(reports), "[{DataConnName:foo DataConnType:*DataConnType1 Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:foo Payload:panic1 Stack:***** file:test-utils_test.go line:156}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*DataConnType2 Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:bar Payload:panic2 Stack:***** file:test-utils_test.go line:157}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}}]")
 	})
 }

@@ -56,10 +56,11 @@ type ErrEntry struct {
 // that occur, along with their order or resource index.
 type AsyncGroup struct {
 	errors []ErrEntry
-	index  int
-	name   string
 	wg     sync.WaitGroup
 	mutex  sync.Mutex
+
+	index int
+	name  string
 }
 
 // Add starts the execution of the given function in a new goroutine and

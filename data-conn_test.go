@@ -11,13 +11,16 @@ func TestDataConn(t *testing.T) {
 	t.Run("new and add", func(t *testing.T) {
 		t.Run("new", func(t *testing.T) {
 			manager := newDataConnManager()
+
 			assert.Empty(t, manager.list)
 			assert.Empty(t, manager.indexMap)
 			assert.Equal(t, manager.orderedCount, 0)
+			assert.False(t, manager.committed)
 		})
 
 		t.Run("new with commit order", func(t *testing.T) {
 			manager := newDataConnManagerWithCommitOrder([]string{"bar", "baz", "foo"})
+
 			assert.Len(t, manager.list, 3)
 			assert.Nil(t, manager.list[0].conn)
 			assert.Nil(t, manager.list[1].conn)
@@ -26,16 +29,20 @@ func TestDataConn(t *testing.T) {
 			assert.Equal(t, manager.indexMap["foo"], 2)
 			assert.Equal(t, manager.indexMap["bar"], 0)
 			assert.Equal(t, manager.indexMap["baz"], 1)
+			assert.Equal(t, manager.orderedCount, 3)
+			assert.False(t, manager.committed)
 		})
 
 		t.Run("new with empty commit order", func(t *testing.T) {
 			manager := newDataConnManagerWithCommitOrder([]string{})
+
 			assert.Empty(t, manager.list)
 			assert.Empty(t, manager.indexMap)
 			assert.Equal(t, manager.orderedCount, 0)
+			assert.False(t, manager.committed)
 		})
 
-		t.Run("new and getOrAdd", func(t *testing.T) {
+		t.Run("getOrAdd", func(t *testing.T) {
 			logger := NewLogger()
 
 			manager := newDataConnManager()
@@ -186,6 +193,7 @@ func TestDataConn(t *testing.T) {
 			logger := NewLogger()
 
 			manager := newDataConnManagerWithCommitOrder([]string{"bar", "baz", "foo"})
+
 			assert.Len(t, manager.list, 3)
 			assert.Nil(t, manager.list[0].conn)
 			assert.Nil(t, manager.list[1].conn)
@@ -315,48 +323,6 @@ func TestDataConn(t *testing.T) {
 			assert.Equal(t, list[1].DataConnType, "*sabi.SyncDataConn")
 			assert.Equal(t, list[1].Cause.State, NoneByUncommitted)
 			assert.Equal(t, list[1].Cause.Err, errs.Ok())
-			assert.Equal(t, list[1].Rollback.State, NoneByNotRolledBack)
-			assert.Equal(t, list[1].Rollback.Err, errs.Ok())
-		})
-
-		t.Run("new TxnFailureReport list with an logic error", func(t *testing.T) {
-			logger := NewLogger()
-
-			logicErr := errs.New("logic error")
-
-			manager := newDataConnManager()
-
-			list := manager.newTxnFailureReports(logicErr)
-			assert.Empty(t, list)
-
-			//
-
-			conn1 := NewSyncDataConn(1, logger, Fail_None)
-			_, err := manager.getOrAdd("foo", func() (*SyncDataConn, errs.Err) {
-				return conn1, errs.Ok()
-			})
-			assert.True(t, err.IsOk())
-
-			conn2 := NewSyncDataConn(2, logger, Fail_None)
-			_, err = manager.getOrAdd("bar", func() (*SyncDataConn, errs.Err) {
-				return conn2, errs.Ok()
-			})
-			assert.True(t, err.IsOk())
-
-			list = manager.newTxnFailureReports(logicErr)
-			assert.Len(t, list, 2)
-
-			assert.Equal(t, list[0].DataConnName, "foo")
-			assert.Equal(t, list[0].DataConnType, "*sabi.SyncDataConn")
-			assert.Equal(t, list[0].Cause.State, LogicFailure)
-			assert.Equal(t, list[0].Cause.Err, logicErr)
-			assert.Equal(t, list[0].Rollback.State, NoneByNotRolledBack)
-			assert.Equal(t, list[0].Rollback.Err, errs.Ok())
-
-			assert.Equal(t, list[1].DataConnName, "bar")
-			assert.Equal(t, list[1].DataConnType, "*sabi.SyncDataConn")
-			assert.Equal(t, list[1].Cause.State, LogicFailure)
-			assert.Equal(t, list[1].Cause.Err, logicErr)
 			assert.Equal(t, list[1].Rollback.State, NoneByNotRolledBack)
 			assert.Equal(t, list[1].Rollback.Err, errs.Ok())
 		})
@@ -1195,6 +1161,62 @@ func TestDataConn(t *testing.T) {
 			})
 		})
 
+		t.Run("commit and rollback and second commit failed then first rollback failed", func(t *testing.T) {
+			logger := NewLogger()
+
+			func() {
+				manager := newDataConnManager()
+				defer manager.close()
+
+				conn1 := NewSyncDataConn(1, logger, Fail_Rollback)
+				_, err := manager.getOrAdd("foo", func() (*SyncDataConn, errs.Err) {
+					return conn1, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				conn2 := NewAsyncDataConn(2, logger, Fail_Commit)
+				_, err = manager.getOrAdd("bar", func() (*AsyncDataConn, errs.Err) {
+					return conn2, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				reports := manager.newTxnFailureReports(errs.Ok())
+
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
+				switch r := err.Reason().(type) {
+				case FailToCommitDataConn:
+					assert.Len(t, r.Errors, 1)
+					assert.Equal(t, r.Errors[0].Index, 1)
+					assert.Equal(t, r.Errors[0].Name, "bar")
+					assert.Equal(t, r.Errors[0].Err.Reason(), "YYY")
+				default:
+					assert.Fail(t, err.Error())
+				}
+
+				panicked = manager.rollback(reports, panicked)
+				assert.Nil(t, panicked)
+			}()
+
+			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
+				"SyncDataConn#New 1",
+				"AsyncDataConn#New 2",
+				"SyncDataConn#PreCommit 1",
+				"AsyncDataConn#PreCommit 2",
+				"SyncDataConn#Commit 1",
+				"AsyncDataConn#Commit 2 failed",
+				"AsyncDataConn#Rollback 2",
+				"SyncDataConn#OnTxnFailure 1",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByCommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.AsyncDataConn Cause:{State:CommitFailure Err:github.com/sttk/errs.Err {reason:YYY file:test-doubles_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"AsyncDataConn#OnTxnFailure 2",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByCommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.AsyncDataConn Cause:{State:CommitFailure Err:github.com/sttk/errs.Err {reason:YYY file:test-doubles_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"AsyncDataConn#Close 2",
+				"SyncDataConn#Close 1",
+			})
+		})
+
 		t.Run("commit and rollback and pre commit become committed and ok", func(t *testing.T) {
 			logger := NewLogger()
 
@@ -1556,6 +1578,475 @@ func TestDataConn(t *testing.T) {
 				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:??? file:test-doubles_test.go line:***}}} {DataConnName:bar DataConnType:*sabi.AsyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 				"AsyncDataConn#Close 2",
 				"SyncDataConn#Close 1",
+			})
+		})
+	})
+
+	t.Run("panic", func(t *testing.T) {
+		t.Run("commit and rollback but preCommit panicked", func(t *testing.T) {
+			logger := NewLogger()
+
+			reports := make([]TxnFailureReport, 0)
+
+			func() {
+				manager := newDataConnManager()
+				defer manager.close()
+
+				conn1 := NewSyncDataConn(1, logger, Fail_PreCommitPanicked)
+				_, err := manager.getOrAdd("foo", func() (*SyncDataConn, errs.Err) {
+					return conn1, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				conn2 := NewSyncDataConn(2, logger, Fail_None)
+				_, err = manager.getOrAdd("bar", func() (*SyncDataConn, errs.Err) {
+					return conn2, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				reports = manager.newTxnFailureReports(errs.Ok())
+
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Equal(t, panicked, "preCommit panicked")
+
+				switch r := err.Reason().(type) {
+				case FailToPreCommitDataConn:
+					assert.Len(t, r.Errors, 1)
+					assert.Equal(t, r.Errors[0].Index, 0)
+					assert.Equal(t, r.Errors[0].Name, "foo")
+
+					switch rr := r.Errors[0].Err.Reason().(type) {
+					case Panicked:
+						assert.Equal(t, rr.Phase, PanicInPreCommit)
+						assert.Equal(t, rr.Name, "foo")
+						assert.Equal(t, rr.Payload, "preCommit panicked")
+						assert.Contains(t, rr.Stack, "goroutine ")
+					default:
+						assert.Fail(t, err.Error())
+					}
+				default:
+					assert.Fail(t, err.Error())
+				}
+
+				panicked = manager.rollback(reports, panicked)
+				assert.Equal(t, panicked, "preCommit panicked")
+			}()
+
+			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
+				"SyncDataConn#New 1",
+				"SyncDataConn#New 2",
+				"SyncDataConn#PreCommit 1 panicked",
+				"SyncDataConn#Rollback 1",
+				"SyncDataConn#Rollback 2",
+				"SyncDataConn#OnTxnFailure 1",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:PreCommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInPreCommit Name:foo Payload:preCommit panicked Stack:***** file:panic.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#OnTxnFailure 2",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:PreCommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInPreCommit Name:foo Payload:preCommit panicked Stack:***** file:panic.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#Close 2",
+				"SyncDataConn#Close 1",
+			})
+		})
+
+		t.Run("commit and rollback but isCommittted panicked", func(t *testing.T) {
+			logger := NewLogger()
+
+			reports := make([]TxnFailureReport, 0)
+
+			func() {
+				manager := newDataConnManager()
+				defer manager.close()
+
+				conn1 := NewSyncDataConn(1, logger, Fail_IsCommittedPanicked)
+				_, err := manager.getOrAdd("foo", func() (*SyncDataConn, errs.Err) {
+					return conn1, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				conn2 := NewSyncDataConn(2, logger, Fail_IsCommittedPanicked)
+				_, err = manager.getOrAdd("bar", func() (*SyncDataConn, errs.Err) {
+					return conn2, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				reports = manager.newTxnFailureReports(errs.Ok())
+
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Equal(t, panicked, "isCommitted panicked")
+
+				switch r := err.Reason().(type) {
+				case FailToCommitDataConn:
+					assert.Equal(t, r.Errors[0].Index, 0)
+					assert.Equal(t, r.Errors[0].Name, "foo")
+
+					switch rr := r.Errors[0].Err.Reason().(type) {
+					case Panicked:
+						assert.Equal(t, rr.Phase, PanicInIsCommitted)
+						assert.Equal(t, rr.Name, "foo")
+						assert.Equal(t, rr.Payload, "isCommitted panicked")
+						assert.Contains(t, rr.Stack, "goroutine ")
+					default:
+						assert.Fail(t, err.Error())
+					}
+				default:
+					assert.Fail(t, err.Error())
+				}
+
+				panicked = manager.rollback(reports, panicked)
+				assert.Equal(t, panicked, "isCommitted panicked")
+			}()
+
+			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
+				"SyncDataConn#New 1",
+				"SyncDataConn#New 2",
+				"SyncDataConn#PreCommit 1",
+				"SyncDataConn#PreCommit 2",
+				"SyncDataConn#IsCommitted 1 panicked",
+				"SyncDataConn#IsCommitted 1 panicked",
+				"SyncDataConn#Rollback 1",
+				"SyncDataConn#IsCommitted 2 panicked",
+				"SyncDataConn#Rollback 2",
+				"SyncDataConn#OnTxnFailure 1",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:CommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInIsCommitted Name:foo Payload:isCommitted panicked Stack:***** file:panic.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInIsCommitted Name:foo Payload:isCommitted panicked Stack:***** file:panic.go line:***}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInIsCommitted Name:bar Payload:isCommitted panicked Stack:***** file:panic.go line:***}}}]",
+				"SyncDataConn#OnTxnFailure 2",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:CommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInIsCommitted Name:foo Payload:isCommitted panicked Stack:***** file:panic.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInIsCommitted Name:foo Payload:isCommitted panicked Stack:***** file:panic.go line:***}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInIsCommitted Name:bar Payload:isCommitted panicked Stack:***** file:panic.go line:***}}}]",
+				"SyncDataConn#Close 2",
+				"SyncDataConn#Close 1",
+			})
+		})
+
+		t.Run("commit and rollback but preCommit failed and isCommittted panicked", func(t *testing.T) {
+			logger := NewLogger()
+
+			reports := make([]TxnFailureReport, 0)
+
+			func() {
+				manager := newDataConnManager()
+				defer manager.close()
+
+				conn1 := NewSyncDataConn(1, logger, Fail_PreCommit)
+				_, err := manager.getOrAdd("foo", func() (*SyncDataConn, errs.Err) {
+					return conn1, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				conn2 := NewSyncDataConn(2, logger, Fail_IsCommittedPanicked)
+				_, err = manager.getOrAdd("bar", func() (*SyncDataConn, errs.Err) {
+					return conn2, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				reports = manager.newTxnFailureReports(errs.Ok())
+
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Nil(t, panicked)
+
+				switch r := err.Reason().(type) {
+				case FailToPreCommitDataConn:
+					assert.Equal(t, r.Errors[0].Index, 0)
+					assert.Equal(t, r.Errors[0].Name, "foo")
+					assert.Equal(t, r.Errors[0].Err.Reason(), "zzz")
+				default:
+					assert.Fail(t, err.Error())
+				}
+
+				panicked = manager.rollback(reports, panicked)
+				assert.Equal(t, panicked, "isCommitted panicked")
+			}()
+
+			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
+				"SyncDataConn#New 1",
+				"SyncDataConn#New 2",
+				"SyncDataConn#PreCommit 1 failed",
+				"SyncDataConn#Rollback 1",
+				"SyncDataConn#IsCommitted 2 panicked",
+				"SyncDataConn#Rollback 2",
+				"SyncDataConn#OnTxnFailure 1",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:PreCommitFailure Err:github.com/sttk/errs.Err {reason:zzz file:test-doubles_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInIsCommitted Name:bar Payload:isCommitted panicked Stack:***** file:panic.go line:***}}}]",
+				"SyncDataConn#OnTxnFailure 2",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:PreCommitFailure Err:github.com/sttk/errs.Err {reason:zzz file:test-doubles_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInIsCommitted Name:bar Payload:isCommitted panicked Stack:***** file:panic.go line:***}}}]",
+				"SyncDataConn#Close 2",
+				"SyncDataConn#Close 1",
+			})
+		})
+
+		t.Run("commit and rollback but commit panicked", func(t *testing.T) {
+			logger := NewLogger()
+
+			reports := make([]TxnFailureReport, 0)
+
+			func() {
+				manager := newDataConnManager()
+				defer manager.close()
+
+				conn1 := NewSyncDataConn(1, logger, Fail_CommitPanicked)
+				_, err := manager.getOrAdd("foo", func() (*SyncDataConn, errs.Err) {
+					return conn1, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				conn2 := NewSyncDataConn(2, logger, Fail_None)
+				_, err = manager.getOrAdd("bar", func() (*SyncDataConn, errs.Err) {
+					return conn2, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				reports = manager.newTxnFailureReports(errs.Ok())
+
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Equal(t, panicked, "commit panicked")
+
+				switch r := err.Reason().(type) {
+				case FailToCommitDataConn:
+					assert.Len(t, r.Errors, 1)
+					assert.Equal(t, r.Errors[0].Index, 0)
+					assert.Equal(t, r.Errors[0].Name, "foo")
+
+					switch rr := r.Errors[0].Err.Reason().(type) {
+					case Panicked:
+						assert.Equal(t, rr.Phase, PanicInCommit)
+						assert.Equal(t, rr.Name, "foo")
+						assert.Equal(t, rr.Payload, "commit panicked")
+						assert.Contains(t, rr.Stack, "goroutine ")
+					default:
+						assert.Fail(t, err.Error())
+					}
+				default:
+					assert.Fail(t, err.Error())
+				}
+
+				panicked = manager.rollback(reports, panicked)
+				assert.Equal(t, panicked, "commit panicked")
+			}()
+
+			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
+				"SyncDataConn#New 1",
+				"SyncDataConn#New 2",
+				"SyncDataConn#PreCommit 1",
+				"SyncDataConn#PreCommit 2",
+				"SyncDataConn#Commit 1 panicked",
+				"SyncDataConn#Rollback 1",
+				"SyncDataConn#Rollback 2",
+				"SyncDataConn#OnTxnFailure 1",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:CommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInCommit Name:foo Payload:commit panicked Stack:***** file:panic.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#OnTxnFailure 2",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:CommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInCommit Name:foo Payload:commit panicked Stack:***** file:panic.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#Close 2",
+				"SyncDataConn#Close 1",
+			})
+		})
+
+		t.Run("commit and rollback but postCommit panicked", func(t *testing.T) {
+			logger := NewLogger()
+
+			reports := make([]TxnFailureReport, 0)
+
+			func() {
+				manager := newDataConnManager()
+				defer manager.close()
+
+				conn1 := NewSyncDataConn(1, logger, Fail_PostCommitPanicked)
+				_, err := manager.getOrAdd("foo", func() (*SyncDataConn, errs.Err) {
+					return conn1, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				conn2 := NewSyncDataConn(2, logger, Fail_None)
+				_, err = manager.getOrAdd("bar", func() (*SyncDataConn, errs.Err) {
+					return conn2, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				reports = manager.newTxnFailureReports(errs.Ok())
+
+				var panicked any
+				err, panicked = manager.commit(reports)
+				assert.Equal(t, panicked, "postCommit panicked")
+
+				switch r := err.Reason().(type) {
+				case FailToPostCommitDataConn:
+					assert.Len(t, r.Errors, 1)
+					assert.Equal(t, r.Errors[0].Index, 0)
+					assert.Equal(t, r.Errors[0].Name, "foo")
+
+					switch rr := r.Errors[0].Err.Reason().(type) {
+					case Panicked:
+						assert.Equal(t, rr.Phase, PanicInPostCommit)
+						assert.Equal(t, rr.Name, "foo")
+						assert.Equal(t, rr.Payload, "postCommit panicked")
+						assert.Contains(t, rr.Stack, "goroutine ")
+					default:
+						assert.Fail(t, err.Error())
+					}
+				default:
+					assert.Fail(t, err.Error())
+				}
+
+				panicked = manager.rollback(reports, panicked)
+				assert.Equal(t, panicked, "postCommit panicked")
+			}()
+
+			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
+				"SyncDataConn#New 1",
+				"SyncDataConn#New 2",
+				"SyncDataConn#PreCommit 1",
+				"SyncDataConn#PreCommit 2",
+				"SyncDataConn#Commit 1",
+				"SyncDataConn#Commit 2",
+				"SyncDataConn#PostCommit 1 panicked",
+				"SyncDataConn#PostCommit 2",
+				"SyncDataConn#OnTxnFailure 1",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:PostCommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInPostCommit Name:foo Payload:postCommit panicked Stack:***** file:panic.go line:***}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByCommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#OnTxnFailure 2",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:PostCommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInPostCommit Name:foo Payload:postCommit panicked Stack:***** file:panic.go line:***}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByCommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#Close 2",
+				"SyncDataConn#Close 1",
+			})
+		})
+
+		t.Run("commit and rollback but rollback panicked", func(t *testing.T) {
+			logger := NewLogger()
+
+			reports := make([]TxnFailureReport, 0)
+
+			func() {
+				manager := newDataConnManager()
+				defer manager.close()
+
+				conn1 := NewSyncDataConn(1, logger, Fail_RollbackPanicked)
+				_, err := manager.getOrAdd("foo", func() (*SyncDataConn, errs.Err) {
+					return conn1, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				conn2 := NewSyncDataConn(2, logger, Fail_RollbackPanicked)
+				_, err = manager.getOrAdd("bar", func() (*SyncDataConn, errs.Err) {
+					return conn2, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				reports = manager.newTxnFailureReports(errs.Ok())
+
+				var panicked any
+				panicked = manager.rollback(reports, panicked)
+				assert.Equal(t, panicked, "rollback panicked")
+			}()
+
+			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
+				"SyncDataConn#New 1",
+				"SyncDataConn#New 2",
+				"SyncDataConn#Rollback 1 panicked",
+				"SyncDataConn#Rollback 2 panicked",
+				"SyncDataConn#OnTxnFailure 1",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInRollback Name:foo Payload:rollback panicked Stack:***** file:panic.go line:***}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInRollback Name:bar Payload:rollback panicked Stack:***** file:panic.go line:***}}}]",
+				"SyncDataConn#OnTxnFailure 2",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInRollback Name:foo Payload:rollback panicked Stack:***** file:panic.go line:***}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInRollback Name:bar Payload:rollback panicked Stack:***** file:panic.go line:***}}}]",
+				"SyncDataConn#Close 2",
+				"SyncDataConn#Close 1",
+			})
+		})
+
+		t.Run("commit and rollback but onTxnFailure panicked", func(t *testing.T) {
+			logger := NewLogger()
+
+			reports := make([]TxnFailureReport, 0)
+
+			func() {
+				manager := newDataConnManager()
+				defer manager.close()
+
+				conn1 := NewSyncDataConn(1, logger, Fail_OnTxnFailurePanicked)
+				_, err := manager.getOrAdd("foo", func() (*SyncDataConn, errs.Err) {
+					return conn1, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				conn2 := NewSyncDataConn(2, logger, Fail_OnTxnFailurePanicked)
+				_, err = manager.getOrAdd("bar", func() (*SyncDataConn, errs.Err) {
+					return conn2, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				reports = manager.newTxnFailureReports(errs.Ok())
+
+				var panicked any
+				panicked = manager.rollback(reports, panicked)
+				assert.Equal(t, panicked, "onTxnFailure panicked")
+			}()
+
+			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
+				"SyncDataConn#New 1",
+				"SyncDataConn#New 2",
+				"SyncDataConn#Rollback 1",
+				"SyncDataConn#Rollback 2",
+				"SyncDataConn#OnTxnFailure 1 panicked",
+				"SyncDataConn#OnTxnFailure 2 panicked",
+				"SyncDataConn#Close 2",
+				"SyncDataConn#Close 1",
+			})
+		})
+
+		t.Run("commit and rollback but close panicked", func(t *testing.T) {
+			logger := NewLogger()
+
+			func() {
+				manager := newDataConnManager()
+
+				conn1 := NewSyncDataConn(1, logger, Fail_ClosePanicked)
+				_, err := manager.getOrAdd("foo", func() (*SyncDataConn, errs.Err) {
+					return conn1, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				conn2 := NewSyncDataConn(2, logger, Fail_ClosePanicked)
+				_, err = manager.getOrAdd("bar", func() (*SyncDataConn, errs.Err) {
+					return conn2, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				panicked := manager.close()
+				assert.Equal(t, panicked, "close panicked")
+
+				manager.abend()
+			}()
+
+			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
+				"SyncDataConn#New 1",
+				"SyncDataConn#New 2",
+				"SyncDataConn#Close 2 panicked",
+				"SyncDataConn#Close 1 panicked",
+			})
+		})
+
+		t.Run("commit and rollback but abend panicked", func(t *testing.T) {
+			logger := NewLogger()
+
+			func() {
+				manager := newDataConnManager()
+
+				conn1 := NewSyncDataConn(1, logger, Fail_AbendPanicked)
+				_, err := manager.getOrAdd("foo", func() (*SyncDataConn, errs.Err) {
+					return conn1, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				conn2 := NewSyncDataConn(2, logger, Fail_AbendPanicked)
+				_, err = manager.getOrAdd("bar", func() (*SyncDataConn, errs.Err) {
+					return conn2, errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				manager.abend()
+			}()
+
+			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
+				"SyncDataConn#New 1",
+				"SyncDataConn#New 2",
+				"SyncDataConn#Abend 2 panicked",
+				"SyncDataConn#Abend 1 panicked",
 			})
 		})
 	})
