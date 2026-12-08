@@ -167,7 +167,7 @@ func (acc *DataAcc) abend() {
 	clear(acc.dataConnMap)
 	clear(acc.dataSrcMap)
 	acc.dataConnManager.abend()
-	acc.localDataSrcManager.closeOnPanic()
+	acc.localDataSrcManager.closeOnPanic(nil)
 }
 
 // GetDataConn retrieves an active connection of the specified type C from the DataAcc.
