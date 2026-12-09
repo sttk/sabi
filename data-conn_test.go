@@ -364,7 +364,7 @@ func TestDataConn(t *testing.T) {
 		})
 	})
 
-	t.Run("commit And rollback", func(t *testing.T) {
+	t.Run("commit and rollback", func(t *testing.T) {
 		t.Run("commit and rollback ok", func(t *testing.T) {
 			logger := NewLogger()
 
@@ -1418,6 +1418,16 @@ func TestDataConn(t *testing.T) {
 			assert.Equal(t, manager.indexMap["bar"], 1)
 			assert.Equal(t, manager.indexMap["baz"], 0)
 		})
+
+		t.Run("new with commit order but not add and commit", func(t *testing.T) {
+			func() {
+				manager := newDataConnManager()
+				defer manager.close()
+
+				reports := manager.newTxnFailureReports(errs.Ok())
+				manager.commit(reports)
+			}()
+		})
 	})
 
 	t.Run("only rollback", func(t *testing.T) {
@@ -1579,6 +1589,17 @@ func TestDataConn(t *testing.T) {
 				"AsyncDataConn#Close 2",
 				"SyncDataConn#Close 1",
 			})
+		})
+
+		t.Run("new with commit order but not add and rollback", func(t *testing.T) {
+			func() {
+				manager := newDataConnManager()
+				defer manager.close()
+
+				reports := manager.newTxnFailureReports(errs.New("logic error"))
+				var panicked any
+				manager.rollback(reports, panicked)
+			}()
 		})
 	})
 
