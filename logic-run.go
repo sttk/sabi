@@ -13,7 +13,7 @@ import (
 type logicErrAt int
 
 const (
-	logicErrAtBegin = iota
+	logicErrAtBegin logicErrAt = iota
 	logicErrAtRun
 	logicErrAtBlock
 )
