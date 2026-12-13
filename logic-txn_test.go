@@ -1090,7 +1090,7 @@ func TestLogicTxn(t *testing.T) {
 		})
 	})
 
-  t.Run("panic: create LogicTxn but DataSrc#Setup panicked", func(t *testing.T) {
+	t.Run("panic: create LogicTxn but DataSrc#Setup panicked", func(t *testing.T) {
 		logger := NewLogger()
 
 		func() {
@@ -1102,14 +1102,14 @@ func TestLogicTxn(t *testing.T) {
 			defer func() {
 				p := recover()
 				assert.Equal(t, p, "setup panicked")
-      }()
+			}()
 
 			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_SetupPanicked))
-      _ = runner.BeginTxn().EndTxn()
-    }()
-  })
+			_ = runner.BeginTxn().EndTxn()
+		}()
+	})
 
-  t.Run("panic: abnormal state", func(t *testing.T) {
+	t.Run("panic: abnormal state", func(t *testing.T) {
 		logger := NewLogger()
 
 		func() {
@@ -1142,10 +1142,10 @@ func TestLogicTxn(t *testing.T) {
 				default:
 					panic("bad")
 				}
-      }()
+			}()
 
 			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_SetupPanicked))
-      _ = runner.BeginTxn().EndTxn()
-    }()
-  })
+			_ = runner.BeginTxn().EndTxn()
+		}()
+	})
 }

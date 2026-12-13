@@ -209,9 +209,8 @@ func (mgr *dataConnManager) commit(reports []TxnFailureReport) (err errs.Err, pa
 	errors := ag.join()
 
 	if len(errors) > 0 {
-		for i := range errors {
-			idx := errors[i].Index
-			reports[idx].Cause = TxnFailureCause{State: PreCommitFailure, Err: errors[i].Err}
+		for _, ee := range slices.Backward(errors) {
+			reports[ee.Index].Cause = TxnFailureCause{State: PreCommitFailure, Err: ee.Err}
 		}
 		return errs.New(FailToPreCommitDataConn{Errors: errors}), panicked
 	}
@@ -249,9 +248,8 @@ func (mgr *dataConnManager) commit(reports []TxnFailureReport) (err errs.Err, pa
 	errors = ag.join()
 
 	if len(errors) > 0 {
-		for i := range errors {
-			idx := errors[i].Index
-			reports[idx].Cause = TxnFailureCause{State: CommitFailure, Err: errors[i].Err}
+		for _, ee := range slices.Backward(errors) {
+			reports[ee.Index].Cause = TxnFailureCause{State: CommitFailure, Err: ee.Err}
 		}
 		return errs.New(FailToCommitDataConn{Errors: errors}), panicked
 	}
@@ -280,9 +278,8 @@ func (mgr *dataConnManager) commit(reports []TxnFailureReport) (err errs.Err, pa
 	errors = ag.join()
 
 	if len(errors) > 0 {
-		for i := range errors {
-			idx := errors[i].Index
-			reports[idx].Cause = TxnFailureCause{State: PostCommitFailure, Err: errors[i].Err}
+		for _, ee := range slices.Backward(errors) {
+			reports[ee.Index].Cause = TxnFailureCause{State: PostCommitFailure, Err: ee.Err}
 		}
 		return errs.New(FailToPostCommitDataConn{Errors: errors}), panicked
 	}
@@ -330,9 +327,8 @@ func (mgr *dataConnManager) rollback(reports []TxnFailureReport, prevPanicked an
 	}
 	errors := ag.join()
 
-	for i := len(errors) - 1; i >= 0; i-- {
-		idx := errors[i].Index
-		reports[idx].Rollback = TxnFailureRollback{State: RollbackFailure, Err: errors[i].Err}
+	for _, ee := range slices.Backward(errors) {
+		reports[ee.Index].Rollback = TxnFailureRollback{State: RollbackFailure, Err: ee.Err}
 	}
 
 	ag = AsyncGroup{}
