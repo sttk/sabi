@@ -287,7 +287,7 @@ func (mgr *dataConnManager) commit(reports []TxnFailureReport) (err errs.Err, pa
 		return errs.New(FailToPostCommitDataConn{Errors: errors}), panicked
 	}
 
-	return errs.Ok(), nil
+	return errs.Ok(), panicked
 }
 
 func (mgr *dataConnManager) rollback(reports []TxnFailureReport, prevPanicked any) (panicked any) {
