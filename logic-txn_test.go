@@ -566,7 +566,7 @@ func TestLogicTxn(t *testing.T) {
 				EndTxn()
 		}()
 
-		assert.Equal(t, logger.Logs(), []string{
+		assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
 			"SyncDataSrc#New 1",
 			"SyncDataSrc#New 2",
 			"SyncDataSrc#Setup 1",
@@ -576,6 +576,12 @@ func TestLogicTxn(t *testing.T) {
 			"SyncDataSrc#CreateDataConn 2",
 			"SyncDataConn#New 2",
 			"Run the logic but panicked",
+			"SyncDataConn#Rollback 1",
+			"SyncDataConn#Rollback 2",
+			"SyncDataConn#OnTxnFailure 1",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#Run(logic-0) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicTxn#Run(logic-0) Payload:Run logic panic Stack:*****} file:panic.go line:***}}]} file:logic-txn.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#Run(logic-0) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicTxn#Run(logic-0) Payload:Run logic panic Stack:*****} file:panic.go line:***}}]} file:logic-txn.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"SyncDataConn#OnTxnFailure 2",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#Run(logic-0) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicTxn#Run(logic-0) Payload:Run logic panic Stack:*****} file:panic.go line:***}}]} file:logic-txn.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#Run(logic-0) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicTxn#Run(logic-0) Payload:Run logic panic Stack:*****} file:panic.go line:***}}]} file:logic-txn.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Abend 2",
 			"SyncDataConn#Abend 1",
 			"SyncDataSrc#Close 2",
@@ -633,7 +639,7 @@ func TestLogicTxn(t *testing.T) {
 				EndTxn()
 		}()
 
-		assert.Equal(t, logger.Logs(), []string{
+		assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
 			"SyncDataSrc#New 1",
 			"SyncDataSrc#New 2",
 			"SyncDataSrc#Setup 1",
@@ -643,6 +649,12 @@ func TestLogicTxn(t *testing.T) {
 			"SyncDataSrc#CreateDataConn 2",
 			"SyncDataConn#New 2",
 			"Run the logic but panicked",
+			"SyncDataConn#Rollback 1",
+			"SyncDataConn#Rollback 2",
+			"SyncDataConn#OnTxnFailure 1",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#RunForce(logic-0) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicTxn#RunForce(logic-0) Payload:Run logic panic Stack:*****} file:panic.go line:***}}]} file:logic-txn.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#RunForce(logic-0) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicTxn#RunForce(logic-0) Payload:Run logic panic Stack:*****} file:panic.go line:***}}]} file:logic-txn.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"SyncDataConn#OnTxnFailure 2",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#RunForce(logic-0) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicTxn#RunForce(logic-0) Payload:Run logic panic Stack:*****} file:panic.go line:***}}]} file:logic-txn.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#RunForce(logic-0) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicTxn#RunForce(logic-0) Payload:Run logic panic Stack:*****} file:panic.go line:***}}]} file:logic-txn.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Abend 2",
 			"SyncDataConn#Abend 1",
 			"SyncDataSrc#Close 2",
@@ -710,6 +722,12 @@ func TestLogicTxn(t *testing.T) {
 			"SyncDataSrc#CreateDataConn 2",
 			"SyncDataConn#New 2",
 			"Run the logic but panicked",
+			"SyncDataConn#Rollback 1",
+			"SyncDataConn#Rollback 2",
+			"SyncDataConn#OnTxnFailure 1",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#RunOrBlock(logic-0) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicTxn#RunOrBlock(logic-0) Payload:Run logic panic Stack:*****} file:panic.go line:85}}]} file:logic-txn.go line:224}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#RunOrBlock(logic-0) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicTxn#RunOrBlock(logic-0) Payload:Run logic panic Stack:*****} file:panic.go line:85}}]} file:logic-txn.go line:224}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"SyncDataConn#OnTxnFailure 2",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#RunOrBlock(logic-0) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicTxn#RunOrBlock(logic-0) Payload:Run logic panic Stack:*****} file:panic.go line:85}}]} file:logic-txn.go line:224}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#RunOrBlock(logic-0) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicTxn#RunOrBlock(logic-0) Payload:Run logic panic Stack:*****} file:panic.go line:85}}]} file:logic-txn.go line:224}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Abend 2",
 			"SyncDataConn#Abend 1",
 			"SyncDataSrc#Close 2",

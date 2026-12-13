@@ -78,7 +78,7 @@ func (run *LogicTxn) Run[D any](logic func(D) errs.Err) *LogicTxn {
 					})
 				}
 				if panicked != nil {
-					run.dataAcc.abend()
+					panicked = run.rollbackAndAbendOnPanic(panicked)
 					panic(panicked)
 				}
 			}
@@ -121,7 +121,7 @@ func (run *LogicTxn) RunForce[D any](logic func(D) errs.Err) *LogicTxn {
 				})
 			}
 			if panicked != nil {
-				run.dataAcc.abend()
+				panicked = run.rollbackAndAbendOnPanic(panicked)
 				panic(panicked)
 			}
 		}
@@ -166,7 +166,7 @@ func (run *LogicTxn) RunOrBlock[D any](logic func(D) errs.Err) *LogicTxn {
 					run.errAt = logicErrAtBlock
 				}
 				if panicked != nil {
-					run.dataAcc.abend()
+					panicked = run.rollbackAndAbendOnPanic(panicked)
 					panic(panicked)
 				}
 			}
@@ -205,7 +205,7 @@ func (run *LogicTxn) EndTxn() errs.Err {
 		}
 	default: // logicErrAtBlock
 		txnErr = errs.New(FailToRunLogic{Errors: run.errors})
-		reports := run.dataAcc.dataConnManager.newTxnFailureReports(txnErr)
+		reports = run.dataAcc.dataConnManager.newTxnFailureReports(txnErr)
 		panicked = run.dataAcc.dataConnManager.rollback(reports, panicked)
 	}
 
@@ -218,4 +218,12 @@ func (run *LogicTxn) EndTxn() errs.Err {
 		panic(panicked)
 	}
 	return txnErr
+}
+
+func (run *LogicTxn) rollbackAndAbendOnPanic(prevPanicked any) (panicked any) {
+	txnErr := errs.New(FailToRunLogic{Errors: run.errors})
+	reports := run.dataAcc.dataConnManager.newTxnFailureReports(txnErr)
+	panicked = run.dataAcc.dataConnManager.rollback(reports, prevPanicked)
+	run.dataAcc.abend()
+	return panicked
 }
