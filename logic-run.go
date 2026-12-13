@@ -90,7 +90,9 @@ func (run *LogicRun) Run[D any](logic func(D) errs.Err) *LogicRun {
 					})
 				}
 				if panicked != nil {
-					run.dataAcc.abend()
+					if !run.nested {
+						run.dataAcc.abend()
+					}
 					panic(panicked)
 				}
 			}
@@ -133,7 +135,9 @@ func (run *LogicRun) RunForce[D any](logic func(D) errs.Err) *LogicRun {
 				})
 			}
 			if panicked != nil {
-				run.dataAcc.abend()
+				if !run.nested {
+					run.dataAcc.abend()
+				}
 				panic(panicked)
 			}
 		}
@@ -178,7 +182,9 @@ func (run *LogicRun) RunOrBlock[D any](logic func(D) errs.Err) *LogicRun {
 					run.errAt = logicErrAtBlock
 				}
 				if panicked != nil {
-					run.dataAcc.abend()
+					if !run.nested {
+						run.dataAcc.abend()
+					}
 					panic(panicked)
 				}
 			}
