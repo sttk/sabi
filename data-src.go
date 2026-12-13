@@ -270,8 +270,8 @@ func (mgr *dataSrcManager) setupWithOrder(names []string) (errors []ErrEntry, pa
 			orderedNames = append(orderedNames, nm)
 		}
 	}
-	cap := max(len(orderedNames), len(mgr.listUnready))
-	orderedIndexes := make([]nullableInt, len(orderedNames), cap)
+	capacity := max(len(orderedNames), len(mgr.listUnready))
+	orderedIndexes := make([]nullableInt, len(orderedNames), capacity)
 
 	dedup := make(map[string]struct{}, len(mgr.listReady)+len(mgr.listUnready))
 	for i := range mgr.listReady {
