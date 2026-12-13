@@ -290,8 +290,8 @@ func (mgr *dataConnManager) commit(reports []TxnFailureReport) (err errs.Err, pa
 	return errs.Ok(), nil
 }
 
-func (mgr *dataConnManager) rollback(reports []TxnFailureReport, panicked any) (firstPanic any) {
-	firstPanic = panicked
+func (mgr *dataConnManager) rollback(reports []TxnFailureReport, prevPanicked any) (panicked any) {
+	panicked = prevPanicked
 
 	ag := AsyncGroup{}
 	iRep := 0
@@ -303,8 +303,8 @@ func (mgr *dataConnManager) rollback(reports []TxnFailureReport, panicked any) (
 		ag.index = iRep
 		iRep++
 		committed, err, p := isCommittedSafely(mgr.list[i].conn, ag.name)
-		if p != nil && firstPanic == nil {
-			firstPanic = p
+		if p != nil && panicked == nil {
+			panicked = p
 		}
 		if err.IsNotOk() {
 			ag.addErr(ag.index, ag.name, err)
@@ -319,8 +319,8 @@ func (mgr *dataConnManager) rollback(reports []TxnFailureReport, panicked any) (
 		}
 
 		err, p = rollbackSafely(mgr.list[i].conn, &ag)
-		if p != nil && firstPanic == nil {
-			firstPanic = p
+		if p != nil && panicked == nil {
+			panicked = p
 		}
 		if err.IsNotOk() {
 			ag.addErr(ag.index, ag.name, err)
@@ -340,14 +340,14 @@ func (mgr *dataConnManager) rollback(reports []TxnFailureReport, panicked any) (
 		if mgr.list[i].conn != nil {
 			repsCopy := slices.Clone(reports)
 			p := onTxnFailureSafely(mgr.list[i].conn, &ag, repsCopy)
-			if p != nil && firstPanic == nil {
-				firstPanic = p
+			if p != nil && panicked == nil {
+				panicked = p
 			}
 		}
 	}
 	_ = ag.join()
 
-	return firstPanic
+	return panicked
 }
 
 func (mgr *dataConnManager) close() (panicked any) {

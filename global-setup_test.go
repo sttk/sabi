@@ -10,6 +10,7 @@ import (
 func ResetGlobals() {
 	globalDataSrcsFixed.Store(false)
 	globalDataSrcManager.close()
+	globalDataSrcManager.isAbnormal = false
 }
 
 func TestGlobals(t *testing.T) {
@@ -513,6 +514,92 @@ func TestGlobals(t *testing.T) {
 			"SyncDataSrc#Close 5",
 			"SyncDataSrc#Close 2",
 			"SyncDataSrc#Close 1",
+		})
+	})
+
+	t.Run("panic: Setup but DataSrc#Setup panicked", func(t *testing.T) {
+		ResetGlobals()
+		defer ResetGlobals()
+
+		logger := NewLogger()
+
+		ds1 := NewSyncDataSrc(1, logger, Fail_SetupPanicked)
+		Uses("ds1", ds1)
+
+		func() {
+			defer func() {
+				panicked := recover()
+				assert.Equal(t, panicked, "setup panicked")
+			}()
+
+			err := Setup()
+			defer Shutdown()
+			assert.True(t, err.IsOk())
+		}()
+
+		assert.Equal(t, logger.Logs(), []string{
+			"SyncDataSrc#New 1",
+			"SyncDataSrc#Setup 1 panicked",
+			"SyncDataSrc#Close 1",
+		})
+	})
+
+	t.Run("panic: SetupWithOrder but DataSrc#Setup panicked", func(t *testing.T) {
+		ResetGlobals()
+		defer ResetGlobals()
+
+		logger := NewLogger()
+
+		ds1 := NewSyncDataSrc(1, logger, Fail_SetupPanicked)
+		Uses("ds1", ds1)
+
+		func() {
+			defer func() {
+				panicked := recover()
+				assert.Equal(t, panicked, "setup panicked")
+			}()
+
+			err := SetupWithOrder("ds2", "ds1")
+			defer Shutdown()
+			assert.True(t, err.IsOk())
+		}()
+
+		assert.Equal(t, logger.Logs(), []string{
+			"SyncDataSrc#New 1",
+			"SyncDataSrc#Setup 1 panicked",
+			"SyncDataSrc#Close 1",
+		})
+	})
+
+	t.Run("panic: Shutdown but DataSrc#Close panicked", func(t *testing.T) {
+		ResetGlobals()
+		defer ResetGlobals()
+
+		logger := NewLogger()
+
+		ds1 := NewSyncDataSrc(1, logger, Fail_CloseDsPanicked)
+		ds2 := NewSyncDataSrc(2, logger, Fail_CloseDsPanicked)
+		Uses("ds1", ds1)
+		Uses("ds2", ds2)
+
+		func() {
+			defer func() {
+				panicked := recover()
+				assert.Equal(t, panicked, "close panicked")
+			}()
+
+			err := Setup()
+			defer Shutdown()
+			assert.True(t, err.IsOk())
+		}()
+
+		assert.Equal(t, logger.Logs(), []string{
+			"SyncDataSrc#New 1",
+			"SyncDataSrc#New 2",
+			"SyncDataSrc#Setup 1",
+			"SyncDataSrc#Setup 2",
+			"SyncDataSrc#Close 2 panicked",
+			"SyncDataSrc#Close 1 panicked",
 		})
 	})
 }

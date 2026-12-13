@@ -47,7 +47,9 @@ func NewLogicRunnerWithCommitOrder(newDataHub NewDataHub, names ...string) Logic
 // Close releases all resources, connections, and local data sources managed by this
 // LogicRunner.
 func (runner *LogicRunner) Close() {
-	runner.dataAcc.close()
+	if panicked := runner.dataAcc.close(); panicked != nil {
+		panic(panicked)
+	}
 }
 
 // Uses registers a local data source with a unique identifier specifically for this LogicRunner
@@ -59,7 +61,9 @@ func (runner *LogicRunner) Uses(name string, ds DataSrc) {
 
 // Disuses removes a registered local data source by name from this LogicRunner instance.
 func (runner *LogicRunner) Disuses(name string) {
-	runner.dataAcc.disuses(name)
+	if panicked := runner.dataAcc.disuses(name); panicked != nil {
+		panic(panicked)
+	}
 }
 
 // Run executes a non-transactional business logic function using this LogicRunner.
@@ -78,20 +82,31 @@ func (runner *LogicRunner) Run[D any](logic func(D) errs.Err) errs.Err {
 		return errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 	}
 
-	err := runner.dataAcc.begin()
+	err, panicked := runner.dataAcc.begin()
+	if panicked != nil {
+		runner.dataAcc.abend()
+		panic(panicked)
+	}
 	if err.IsNotOk() {
 		return err
 	}
 
-	defer func() {
-		if p := recover(); p != nil {
-			runner.dataAcc.abend()
-			panic(p)
-		}
-	}()
+	const name = "LogicRunner#Run(logic)"
+	err, panicked = runLogicSafely(data, name, logic)
+	if err.IsNotOk() {
+		err = errs.New(FailToRunLogic{Errors: []ErrEntry{
+			{Index: 0, Name: name, Err: err},
+		}})
+	}
 
-	err = logic(data)
-	runner.dataAcc.end()
+	if panicked == nil {
+		panicked = runner.dataAcc.end()
+	}
+	if panicked != nil {
+		runner.dataAcc.abend()
+		panic(panicked)
+	}
+
 	return err
 }
 
@@ -118,30 +133,44 @@ func (runner *LogicRunner) Txn[D any](logic func(D) errs.Err) errs.Err {
 		return errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 	}
 
-	err := runner.dataAcc.begin()
+	err, panicked := runner.dataAcc.begin()
+	if panicked != nil {
+		runner.dataAcc.abend()
+		panic(panicked)
+	}
 	if err.IsNotOk() {
 		return err
 	}
 
-	var firstPanic any
-	err, firstPanic = runLogicSafely(data, "logic", logic)
+	const name = "LogicRunner#Txn(logic)"
+	err, panicked = runLogicSafely(data, name, logic)
+	if err.IsNotOk() {
+		err = errs.New(FailToRunLogic{Errors: []ErrEntry{
+			{Index: 0, Name: name, Err: err},
+		}})
+	}
 
 	reports := runner.dataAcc.dataConnManager.newTxnFailureReports(err)
-
-	if err.IsOk() {
-		err, firstPanic = runner.dataAcc.dataConnManager.commit(reports)
+	if err.IsOk() { // This is same that `panicked == nil`
+		err, panicked = runner.dataAcc.dataConnManager.commit(reports)
+	} else {
 	}
 
 	if err.IsNotOk() {
-		firstPanic = runner.dataAcc.dataConnManager.rollback(reports, firstPanic)
+		p := runner.dataAcc.dataConnManager.rollback(reports, panicked)
+		if p != nil && panicked == nil {
+			panicked = p
+		}
 	}
 
-	if firstPanic != nil {
+	if panicked == nil {
+		panicked = runner.dataAcc.end()
+	}
+	if panicked != nil {
 		runner.dataAcc.abend()
-		panic(firstPanic)
+		panic(panicked)
 	}
 
-	runner.dataAcc.end()
 	return err
 }
 
