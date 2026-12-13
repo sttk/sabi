@@ -13,7 +13,7 @@ import (
 type logicErrAt int
 
 const (
-	logicErrAtBegin = iota
+	logicErrAtBegin logicErrAt = iota
 	logicErrAtRun
 	logicErrAtBlock
 )
@@ -30,7 +30,12 @@ type LogicRun struct {
 
 func newLogicRun(da *DataAcc, nested bool) *LogicRun {
 	if !nested {
-		if err := da.begin(); err.IsNotOk() {
+		err, panicked := da.begin()
+		if panicked != nil {
+			da.abend()
+			panic(panicked)
+		}
+		if err.IsNotOk() {
 			return &LogicRun{
 				dataAcc: da,
 				errAt:   logicErrAtBegin,
@@ -64,6 +69,7 @@ func (run *LogicRun) Run[D any](logic func(D) errs.Err) *LogicRun {
 	switch run.errAt {
 	case logicErrAtRun:
 		if len(run.errors) == 0 {
+			name := fmt.Sprintf("LogicRun#Run(logic-%d)", index)
 			data, ok := run.dataAcc.dataHub.(D)
 			if !ok {
 				fromType := typeNameOf(run.dataAcc.dataHub)
@@ -71,23 +77,23 @@ func (run *LogicRun) Run[D any](logic func(D) errs.Err) *LogicRun {
 				err := errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 				run.errors = append(run.errors, ErrEntry{
 					Index: index,
-					Name:  fmt.Sprintf("LogicRun#Run(logic-%d)", index),
+					Name:  name,
 					Err:   err,
 				})
 			} else {
-				defer func() {
-					if p := recover(); p != nil {
-						run.dataAcc.abend()
-						panic(p)
-					}
-				}()
-
-				if err := logic(data); err.IsNotOk() {
+				err, panicked := runLogicSafely(data, name, logic)
+				if err.IsNotOk() {
 					run.errors = append(run.errors, ErrEntry{
 						Index: index,
-						Name:  fmt.Sprintf("LogicRun#Run(logic-%d)", index),
+						Name:  name,
 						Err:   err,
 					})
+				}
+				if panicked != nil {
+					if !run.nested {
+						run.dataAcc.abend()
+					}
+					panic(panicked)
 				}
 			}
 		}
@@ -108,6 +114,7 @@ func (run *LogicRun) RunForce[D any](logic func(D) errs.Err) *LogicRun {
 
 	switch run.errAt {
 	case logicErrAtRun:
+		name := fmt.Sprintf("LogicRun#RunForce(logic-%d)", index)
 		data, ok := run.dataAcc.dataHub.(D)
 		if !ok {
 			fromType := typeNameOf(run.dataAcc.dataHub)
@@ -115,23 +122,23 @@ func (run *LogicRun) RunForce[D any](logic func(D) errs.Err) *LogicRun {
 			err := errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 			run.errors = append(run.errors, ErrEntry{
 				Index: index,
-				Name:  fmt.Sprintf("LogicRun#RunForce(logic-%d)", index),
+				Name:  name,
 				Err:   err,
 			})
 		} else {
-			defer func() {
-				if p := recover(); p != nil {
-					run.dataAcc.abend()
-					panic(p)
-				}
-			}()
-
-			if err := logic(data); err.IsNotOk() {
+			err, panicked := runLogicSafely(data, name, logic)
+			if err.IsNotOk() {
 				run.errors = append(run.errors, ErrEntry{
 					Index: index,
-					Name:  fmt.Sprintf("LogicRun#RunForce(logic-%d)", index),
+					Name:  name,
 					Err:   err,
 				})
+			}
+			if panicked != nil {
+				if !run.nested {
+					run.dataAcc.abend()
+				}
+				panic(panicked)
 			}
 		}
 	}
@@ -153,6 +160,7 @@ func (run *LogicRun) RunOrBlock[D any](logic func(D) errs.Err) *LogicRun {
 	switch run.errAt {
 	case logicErrAtRun:
 		if len(run.errors) == 0 {
+			name := fmt.Sprintf("LogicRun#RunOrBlock(logic-%d)", index)
 			data, ok := run.dataAcc.dataHub.(D)
 			if !ok {
 				fromType := typeNameOf(run.dataAcc.dataHub)
@@ -160,24 +168,24 @@ func (run *LogicRun) RunOrBlock[D any](logic func(D) errs.Err) *LogicRun {
 				err := errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 				run.errors = append(run.errors, ErrEntry{
 					Index: index,
-					Name:  fmt.Sprintf("LogicRun#RunOrBlock(logic-%d)", index),
+					Name:  name,
 					Err:   err,
 				})
 			} else {
-				defer func() {
-					if p := recover(); p != nil {
-						run.dataAcc.abend()
-						panic(p)
-					}
-				}()
-
-				if err := logic(data); err.IsNotOk() {
+				err, panicked := runLogicSafely(data, name, logic)
+				if err.IsNotOk() {
 					run.errors = append(run.errors, ErrEntry{
 						Index: index,
-						Name:  fmt.Sprintf("LogicRun#RunOrBlock(logic-%d)", index),
+						Name:  name,
 						Err:   err,
 					})
 					run.errAt = logicErrAtBlock
+				}
+				if panicked != nil {
+					if !run.nested {
+						run.dataAcc.abend()
+					}
+					panic(panicked)
 				}
 			}
 		}
@@ -192,25 +200,23 @@ func (run *LogicRun) End() errs.Err {
 		return errs.New(AbnormalState{})
 	}
 
-	defer func() {
-		if p := recover(); p != nil {
-			run.dataAcc.abend()
-			panic(p)
-		}
-	}()
-
 	if !run.nested {
-		run.dataAcc.end()
+		if panicked := run.dataAcc.end(); panicked != nil {
+			run.dataAcc.abend()
+			panic(panicked)
+		}
 	}
 
 	switch run.errAt {
 	case logicErrAtBegin:
 		return run.errors[0].Err
-	default:
+	case logicErrAtRun:
 		if len(run.errors) == 0 {
 			return errs.Ok()
 		} else {
 			return errs.New(FailToRunLogic{Errors: run.errors})
 		}
+	default: // logicErrAtBlock
+		return errs.New(FailToRunLogic{Errors: run.errors})
 	}
 }

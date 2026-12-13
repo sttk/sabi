@@ -98,9 +98,9 @@ func (acc *DataAcc) uses(name string, ds DataSrc) {
 	acc.localDataSrcManager.add(name, ds)
 }
 
-func (acc *DataAcc) disuses(name string) {
+func (acc *DataAcc) disuses(name string) (panicked any) {
 	if acc.fixed {
-		return
+		return nil
 	}
 
 	if cont, ok := acc.dataSrcMap[name]; ok && cont.local {
@@ -111,55 +111,46 @@ func (acc *DataAcc) disuses(name string) {
 		}
 	}
 
-	acc.localDataSrcManager.remove(name)
+	panicked = acc.localDataSrcManager.remove(name)
+	return panicked
 }
 
-func (acc *DataAcc) close() {
+func (acc *DataAcc) close() (panicked any) {
 	clear(acc.dataConnMap)
 	clear(acc.dataSrcMap)
 
-	var firstPanic any
+	panicked = acc.dataConnManager.close()
 
-	func() {
-		defer func() {
-			if p := recover(); p != nil && firstPanic == nil {
-				firstPanic = p
-			}
-		}()
-		acc.dataConnManager.close()
-	}()
-
-	func() {
-		defer func() {
-			if p := recover(); p != nil && firstPanic == nil {
-				firstPanic = p
-			}
-		}()
-		acc.localDataSrcManager.close()
-	}()
-
-	if firstPanic != nil {
-		panic(firstPanic)
+	if p := acc.localDataSrcManager.close(); p != nil && panicked == nil {
+		panicked = p
 	}
+
+	return panicked
 }
 
-func (acc *DataAcc) begin() errs.Err {
+func (acc *DataAcc) begin() (errs.Err, any) {
 	acc.fixed = true
 
-	errors := acc.localDataSrcManager.setup()
-	if len(errors) > 0 {
+	errors, panicked := acc.localDataSrcManager.setup()
+	if len(errors) > 0 { // includes an Err if panicked, too
 		acc.fixed = false
-		return errs.New(FailToSetupLocalDataSrcs{Errors: errors})
+		return errs.New(FailToSetupLocalDataSrcs{Errors: errors}), panicked
 	}
 
 	acc.localDataSrcManager.copyDsReadyToMap(acc.dataSrcMap)
-	return errs.Ok()
+	return errs.Ok(), nil
 }
 
-func (acc *DataAcc) end() {
+func (acc *DataAcc) end() (panicked any) {
 	clear(acc.dataConnMap)
-	acc.dataConnManager.close()
+
+	panicked = acc.dataConnManager.close()
+	if panicked != nil {
+		return panicked
+	}
+
 	acc.fixed = false
+	return nil
 }
 
 func (acc *DataAcc) abend() {

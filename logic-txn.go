@@ -20,20 +20,25 @@ type LogicTxn struct {
 }
 
 func newLogicTxn(da *DataAcc) *LogicTxn {
-	if err := da.begin(); err.IsNotOk() {
+	err, panicked := da.begin()
+	if panicked != nil {
+		da.abend()
+		panic(panicked)
+	}
+	if err.IsNotOk() {
 		return &LogicTxn{
 			dataAcc: da,
 			errAt:   logicErrAtBegin,
 			errors:  []ErrEntry{{Err: err}},
 			index:   0,
 		}
-	} else {
-		return &LogicTxn{
-			dataAcc: da,
-			errAt:   logicErrAtRun,
-			errors:  []ErrEntry{},
-			index:   0,
-		}
+	}
+
+	return &LogicTxn{
+		dataAcc: da,
+		errAt:   logicErrAtRun,
+		errors:  []ErrEntry{},
+		index:   0,
 	}
 }
 
@@ -52,6 +57,7 @@ func (run *LogicTxn) Run[D any](logic func(D) errs.Err) *LogicTxn {
 	switch run.errAt {
 	case logicErrAtRun:
 		if len(run.errors) == 0 {
+			name := fmt.Sprintf("LogicTxn#Run(logic-%d)", index)
 			data, ok := run.dataAcc.dataHub.(D)
 			if !ok {
 				fromType := typeNameOf(run.dataAcc.dataHub)
@@ -59,23 +65,21 @@ func (run *LogicTxn) Run[D any](logic func(D) errs.Err) *LogicTxn {
 				err := errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 				run.errors = append(run.errors, ErrEntry{
 					Index: index,
-					Name:  fmt.Sprintf("LogicTxn#Run(logic-%d)", index),
+					Name:  name,
 					Err:   err,
 				})
 			} else {
-				defer func() {
-					if p := recover(); p != nil {
-						run.dataAcc.abend()
-						panic(p)
-					}
-				}()
-
-				if err := logic(data); err.IsNotOk() {
+				err, panicked := runLogicSafely(data, name, logic)
+				if err.IsNotOk() {
 					run.errors = append(run.errors, ErrEntry{
 						Index: index,
-						Name:  fmt.Sprintf("LogicTxn#Run(logic-%d)", index),
+						Name:  name,
 						Err:   err,
 					})
+				}
+				if panicked != nil {
+					panicked = run.rollbackAndAbendOnPanic(panicked)
+					panic(panicked)
 				}
 			}
 		}
@@ -96,6 +100,7 @@ func (run *LogicTxn) RunForce[D any](logic func(D) errs.Err) *LogicTxn {
 
 	switch run.errAt {
 	case logicErrAtRun:
+		name := fmt.Sprintf("LogicTxn#RunForce(logic-%d)", index)
 		data, ok := run.dataAcc.dataHub.(D)
 		if !ok {
 			fromType := typeNameOf(run.dataAcc.dataHub)
@@ -103,23 +108,21 @@ func (run *LogicTxn) RunForce[D any](logic func(D) errs.Err) *LogicTxn {
 			err := errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 			run.errors = append(run.errors, ErrEntry{
 				Index: index,
-				Name:  fmt.Sprintf("LogicTxn#RunForce(logic-%d)", index),
+				Name:  name,
 				Err:   err,
 			})
 		} else {
-			defer func() {
-				if p := recover(); p != nil {
-					run.dataAcc.abend()
-					panic(p)
-				}
-			}()
-
-			if err := logic(data); err.IsNotOk() {
+			err, panicked := runLogicSafely(data, name, logic)
+			if err.IsNotOk() {
 				run.errors = append(run.errors, ErrEntry{
 					Index: index,
-					Name:  fmt.Sprintf("LogicTxn#RunForce(logic-%d)", index),
+					Name:  name,
 					Err:   err,
 				})
+			}
+			if panicked != nil {
+				panicked = run.rollbackAndAbendOnPanic(panicked)
+				panic(panicked)
 			}
 		}
 	}
@@ -141,6 +144,7 @@ func (run *LogicTxn) RunOrBlock[D any](logic func(D) errs.Err) *LogicTxn {
 	switch run.errAt {
 	case logicErrAtRun:
 		if len(run.errors) == 0 {
+			name := fmt.Sprintf("LogicTxn#RunOrBlock(logic-%d)", index)
 			data, ok := run.dataAcc.dataHub.(D)
 			if !ok {
 				fromType := typeNameOf(run.dataAcc.dataHub)
@@ -148,24 +152,22 @@ func (run *LogicTxn) RunOrBlock[D any](logic func(D) errs.Err) *LogicTxn {
 				err := errs.New(FailToCastDataHub{FromTypeName: fromType, ToTypeName: toType})
 				run.errors = append(run.errors, ErrEntry{
 					Index: index,
-					Name:  fmt.Sprintf("LogicTxn#RunOrBlock(logic-%d)", index),
+					Name:  name,
 					Err:   err,
 				})
 			} else {
-				defer func() {
-					if p := recover(); p != nil {
-						run.dataAcc.abend()
-						panic(p)
-					}
-				}()
-
-				if err := logic(data); err.IsNotOk() {
+				err, panicked := runLogicSafely(data, name, logic)
+				if err.IsNotOk() {
 					run.errors = append(run.errors, ErrEntry{
 						Index: index,
-						Name:  fmt.Sprintf("LogicTxn#RunOrBlock(logic-%d)", index),
+						Name:  name,
 						Err:   err,
 					})
 					run.errAt = logicErrAtBlock
+				}
+				if panicked != nil {
+					panicked = run.rollbackAndAbendOnPanic(panicked)
+					panic(panicked)
 				}
 			}
 		}
@@ -183,30 +185,45 @@ func (run *LogicTxn) EndTxn() errs.Err {
 		return errs.New(AbnormalState{})
 	}
 
-	defer func() {
-		if p := recover(); p != nil {
-			run.dataAcc.abend()
-			panic(p)
-		}
-	}()
+	var txnErr errs.Err
+	var panicked any
+	var reports []TxnFailureReport
 
 	switch run.errAt {
 	case logicErrAtBegin:
-		run.dataAcc.end()
-		return run.errors[0].Err
-	default:
-		reports := run.dataAcc.dataConnManager.newTxnFailureReports(errs.Ok())
-		if len(run.errors) == 0 {
-			err, panicked := run.dataAcc.dataConnManager.commit(reports)
-			if err.IsNotOk() {
-				run.dataAcc.dataConnManager.rollback(reports, panicked)
-			}
-			run.dataAcc.end()
-			return err
-		} else {
-			run.dataAcc.dataConnManager.rollback(reports, nil)
-			run.dataAcc.end()
-			return errs.New(FailToRunLogic{Errors: run.errors})
+		txnErr = run.errors[0].Err
+	case logicErrAtRun:
+		if len(run.errors) > 0 {
+			txnErr = errs.New(FailToRunLogic{Errors: run.errors})
 		}
+		reports = run.dataAcc.dataConnManager.newTxnFailureReports(txnErr)
+		if txnErr.IsOk() {
+			txnErr, panicked = run.dataAcc.dataConnManager.commit(reports)
+		}
+		if txnErr.IsNotOk() {
+			panicked = run.dataAcc.dataConnManager.rollback(reports, panicked)
+		}
+	default: // logicErrAtBlock
+		txnErr = errs.New(FailToRunLogic{Errors: run.errors})
+		reports = run.dataAcc.dataConnManager.newTxnFailureReports(txnErr)
+		panicked = run.dataAcc.dataConnManager.rollback(reports, panicked)
 	}
+
+	if panicked == nil {
+		panicked = run.dataAcc.end()
+	}
+
+	if panicked != nil {
+		run.dataAcc.abend()
+		panic(panicked)
+	}
+	return txnErr
+}
+
+func (run *LogicTxn) rollbackAndAbendOnPanic(prevPanicked any) (panicked any) {
+	txnErr := errs.New(FailToRunLogic{Errors: run.errors})
+	reports := run.dataAcc.dataConnManager.newTxnFailureReports(txnErr)
+	panicked = run.dataAcc.dataConnManager.rollback(reports, prevPanicked)
+	run.dataAcc.abend()
+	return panicked
 }

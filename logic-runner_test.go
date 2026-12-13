@@ -7,7 +7,7 @@ import (
 	"github.com/sttk/errs"
 )
 
-func TestOfLogicRunner(t *testing.T) {
+func TestLogicRunner(t *testing.T) {
 	t.Run("new", func(t *testing.T) {
 		hub := NewDataHub(func(da *DataAcc) any {
 			return da
@@ -65,7 +65,9 @@ func TestOfLogicRunner(t *testing.T) {
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
-		assert.True(t, runner.dataAcc.begin().IsOk())
+		err, panicked := runner.dataAcc.begin()
+		assert.True(t, err.IsOk())
+		assert.Nil(t, panicked)
 
 		assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
 		assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 2)
@@ -98,7 +100,9 @@ func TestOfLogicRunner(t *testing.T) {
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
-		assert.True(t, runner.dataAcc.begin().IsOk())
+		err, panicked := runner.dataAcc.begin()
+		assert.True(t, err.IsOk())
+		assert.Nil(t, panicked)
 
 		assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
 		assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 1)
@@ -217,7 +221,9 @@ func TestOfLogicRunner(t *testing.T) {
 		runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
 		runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
 
-		assert.True(t, runner.dataAcc.begin().IsOk())
+		err, panicked := runner.dataAcc.begin()
+		assert.True(t, err.IsOk())
+		assert.Nil(t, panicked)
 
 		assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
 		assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 2)
@@ -288,6 +294,144 @@ func TestOfLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
+	})
+
+	t.Run("disuses and replace a global data src if exists", func(t *testing.T) {
+		ResetGlobals()
+		defer ResetGlobals()
+
+		logger := NewLogger()
+
+		ds1 := NewSyncDataSrc(1, logger, Fail_None)
+		Uses("foo", ds1)
+
+		func() {
+			err := Setup()
+			defer Shutdown()
+			assert.True(t, err.IsOk())
+
+			assert.Len(t, globalDataSrcManager.listUnready, 0)
+			assert.Len(t, globalDataSrcManager.listReady, 1)
+			assert.False(t, globalDataSrcManager.local)
+			assert.False(t, globalDataSrcManager.isAbnormal)
+			assert.True(t, globalDataSrcsFixed.Load())
+
+			hub := NewDataHub(func(da *DataAcc) any {
+				return da
+			})
+			runner := NewLogicRunner(hub)
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 1)
+			assert.Equal(t, runner.dataAcc.dataSrcMap["foo"].ds, ds1)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnMap, 0)
+			assert.False(t, runner.dataAcc.fixed)
+			assert.NotNil(t, runner.dataAcc.dataHub)
+
+			err = runner.Run(func(data *DataAcc) errs.Err {
+				conn, err := data.GetDataConn[*SyncDataConn]("foo")
+				assert.True(t, err.IsOk())
+				assert.Equal(t, conn.id, int8(1))
+				return errs.Ok()
+			})
+			assert.True(t, err.IsOk())
+
+			ds2 := NewSyncDataSrc(2, logger, Fail_None)
+			runner.Uses("foo", ds2)
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 1)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 1)
+			assert.Equal(t, runner.dataAcc.dataSrcMap["foo"].ds, ds1)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnMap, 0)
+			assert.False(t, runner.dataAcc.fixed)
+			assert.NotNil(t, runner.dataAcc.dataHub)
+
+			runner.Disuses("foo")
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 1)
+			assert.Equal(t, runner.dataAcc.dataSrcMap["foo"].ds, ds1)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnMap, 0)
+			assert.False(t, runner.dataAcc.fixed)
+			assert.NotNil(t, runner.dataAcc.dataHub)
+
+			runner.Uses("foo", ds2)
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 1)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 1)
+			assert.Equal(t, runner.dataAcc.dataSrcMap["foo"].ds, ds1)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnMap, 0)
+			assert.False(t, runner.dataAcc.fixed)
+			assert.NotNil(t, runner.dataAcc.dataHub)
+
+			err = runner.Run(func(data *DataAcc) errs.Err {
+				conn, err := data.GetDataConn[*SyncDataConn]("foo")
+				assert.True(t, err.IsOk())
+				assert.Equal(t, conn.id, int8(2))
+				return errs.Ok()
+			})
+			assert.True(t, err.IsOk())
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 1)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 1)
+			assert.Equal(t, runner.dataAcc.dataSrcMap["foo"].ds, ds2)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnMap, 0)
+			assert.False(t, runner.dataAcc.fixed)
+			assert.NotNil(t, runner.dataAcc.dataHub)
+
+			runner.Disuses("foo")
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 1)
+			assert.Equal(t, runner.dataAcc.dataSrcMap["foo"].ds, ds1)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnMap, 0)
+			assert.False(t, runner.dataAcc.fixed)
+			assert.NotNil(t, runner.dataAcc.dataHub)
+
+			err = runner.Run(func(data *DataAcc) errs.Err {
+				conn, err := data.GetDataConn[*SyncDataConn]("foo")
+				assert.True(t, err.IsOk())
+				assert.Equal(t, conn.id, int8(1))
+				return errs.Ok()
+			})
+			assert.True(t, err.IsOk())
+
+			runner.Close()
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnMap, 0)
+			assert.False(t, runner.dataAcc.fixed)
+			assert.NotNil(t, runner.dataAcc.dataHub)
+		}()
 	})
 
 	t.Run("run with no data src", func(t *testing.T) {
@@ -496,10 +640,18 @@ func TestOfLogicRunner(t *testing.T) {
 					return errs.Ok()
 				})
 
-			switch r := err.Reason().(type) {
-			case FailToCreateDataConn:
-				assert.Equal(t, r.Name, "foo")
-				assert.Equal(t, r.TypeName, "*sabi.SyncDataConn")
+			switch r0 := err.Reason().(type) {
+			case FailToRunLogic:
+				assert.Len(t, r0.Errors, 1)
+				assert.Equal(t, r0.Errors[0].Index, 0)
+				assert.Equal(t, r0.Errors[0].Name, "LogicRunner#Run(logic)")
+				switch r1 := r0.Errors[0].Err.Reason().(type) {
+				case FailToCreateDataConn:
+					assert.Equal(t, r1.Name, "foo")
+					assert.Equal(t, r1.TypeName, "*sabi.SyncDataConn")
+				default:
+					panic(err.Error())
+				}
 			default:
 				panic(err.Error())
 			}
@@ -539,12 +691,18 @@ func TestOfLogicRunner(t *testing.T) {
 					return errs.Ok()
 				})
 
-			switch r := err.Reason().(type) {
-			case CreatedDataConnIsNil:
-				assert.Equal(t, r.Name, "foo")
-				assert.Equal(t, r.TypeName, "*sabi.SyncDataConn")
-			default:
-				panic(err.Error())
+			switch r0 := err.Reason().(type) {
+			case FailToRunLogic:
+				assert.Len(t, r0.Errors, 1)
+				assert.Equal(t, r0.Errors[0].Index, 0)
+				assert.Equal(t, r0.Errors[0].Name, "LogicRunner#Run(logic)")
+				switch r1 := r0.Errors[0].Err.Reason().(type) {
+				case CreatedDataConnIsNil:
+					assert.Equal(t, r1.Name, "foo")
+					assert.Equal(t, r1.TypeName, "*sabi.SyncDataConn")
+				default:
+					panic(err.Error())
+				}
 			}
 		}()
 
@@ -821,15 +979,23 @@ func TestOfLogicRunner(t *testing.T) {
 				return errs.New("logic error")
 			})
 
-			switch r := err.Reason().(type) {
-			case string:
-				assert.Equal(t, r, "logic error")
+			switch r0 := err.Reason().(type) {
+			case FailToRunLogic:
+				assert.Len(t, r0.Errors, 1)
+				assert.Equal(t, r0.Errors[0].Index, 0)
+				assert.Equal(t, r0.Errors[0].Name, "LogicRunner#Txn(logic)")
+				switch r1 := r0.Errors[0].Err.Reason().(type) {
+				case string:
+					assert.Equal(t, r1, "logic error")
+				default:
+					panic(err.Error())
+				}
 			default:
 				panic(err.Error())
 			}
 		}()
 
-		assert.Equal(t, logger.Logs(), []string{
+		assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
 			"SyncDataSrc#New 1",
 			"SyncDataSrc#New 2",
 			"SyncDataSrc#Setup 1",
@@ -842,9 +1008,9 @@ func TestOfLogicRunner(t *testing.T) {
 			"SyncDataConn#Rollback 1",
 			"SyncDataConn#Rollback 2",
 			"SyncDataConn#OnTxnFailure 1",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:logic error file:logic-runner_test.go line:821}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:logic error file:logic-runner_test.go line:821}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:logic error file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:logic error file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#OnTxnFailure 2",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:logic error file:logic-runner_test.go line:821}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:logic error file:logic-runner_test.go line:821}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:logic error file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:logic error file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Close 2",
 			"SyncDataConn#Close 1",
 			"SyncDataSrc#Close 2",
@@ -1097,9 +1263,17 @@ func TestOfLogicRunner(t *testing.T) {
 				logger.PushBack("Run the logic but failed")
 				return errs.New("fail")
 			})
-			switch rsn := err.Reason().(type) {
-			case string:
-				assert.Equal(t, rsn, "fail")
+			switch r0 := err.Reason().(type) {
+			case FailToRunLogic:
+				assert.Len(t, r0.Errors, 1)
+				assert.Equal(t, r0.Errors[0].Index, 0)
+				assert.Equal(t, r0.Errors[0].Name, "LogicRunner#Txn(logic)")
+				switch r1 := r0.Errors[0].Err.Reason().(type) {
+				case string:
+					assert.Equal(t, r1, "fail")
+				default:
+					panic(err.Reason())
+				}
 			default:
 				panic(err.Reason())
 			}
@@ -1123,11 +1297,11 @@ func TestOfLogicRunner(t *testing.T) {
 			"SyncDataConn#Rollback 2 failed",
 			"SyncDataConn#Rollback 3",
 			"SyncDataConn#OnTxnFailure 1",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:??? file:test-doubles_test.go line:***}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:??? file:test-doubles_test.go line:***}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#OnTxnFailure 2",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:??? file:test-doubles_test.go line:***}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:??? file:test-doubles_test.go line:***}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#OnTxnFailure 3",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:??? file:test-doubles_test.go line:***}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:??? file:test-doubles_test.go line:***}}} {DataConnName:baz DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:fail file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Close 3",
 			"SyncDataConn#Close 2",
 			"SyncDataConn#Close 1",
@@ -1368,11 +1542,19 @@ func TestOfLogicRunner(t *testing.T) {
 				return errs.Ok()
 			})
 
-			switch r := err.Reason().(type) {
-			case FailToCastCreatedDataConn:
-				assert.Equal(t, r.Name, "bar")
-				assert.Equal(t, r.FromTypeName, "*sabi.SyncDataConn")
-				assert.Equal(t, r.ToTypeName, "*sabi.AsyncDataConn")
+			switch r0 := err.Reason().(type) {
+			case FailToRunLogic:
+				assert.Len(t, r0.Errors, 1)
+				assert.Equal(t, r0.Errors[0].Index, 0)
+				assert.Equal(t, r0.Errors[0].Name, "LogicRunner#Txn(logic)")
+				switch r1 := r0.Errors[0].Err.Reason().(type) {
+				case FailToCastCreatedDataConn:
+					assert.Equal(t, r1.Name, "bar")
+					assert.Equal(t, r1.FromTypeName, "*sabi.SyncDataConn")
+					assert.Equal(t, r1.ToTypeName, "*sabi.AsyncDataConn")
+				default:
+					panic(err.Error())
+				}
 			default:
 				panic(err.Error())
 			}
@@ -1400,7 +1582,7 @@ func TestOfLogicRunner(t *testing.T) {
 			"SyncDataConn#Close 2",
 			"SyncDataConn#Rollback 1",
 			"SyncDataConn#OnTxnFailure 1",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastCreatedDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-src.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastCreatedDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-src.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Close 1",
 			"SyncDataSrc#Close 2",
 			"SyncDataSrc#Close 1",
@@ -1521,11 +1703,19 @@ func TestOfLogicRunner(t *testing.T) {
 				return errs.Ok()
 			})
 
-			switch r := err.Reason().(type) {
-			case FailToCastDataConn:
-				assert.Equal(t, r.Name, "bar")
-				assert.Equal(t, r.FromTypeName, "*sabi.SyncDataConn")
-				assert.Equal(t, r.ToTypeName, "*sabi.AsyncDataConn")
+			switch r0 := err.Reason().(type) {
+			case FailToRunLogic:
+				assert.Len(t, r0.Errors, 1)
+				assert.Equal(t, r0.Errors[0].Index, 0)
+				assert.Equal(t, r0.Errors[0].Name, "LogicRunner#Txn(logic)")
+				switch r1 := r0.Errors[0].Err.Reason().(type) {
+				case FailToCastDataConn:
+					assert.Equal(t, r1.Name, "bar")
+					assert.Equal(t, r1.FromTypeName, "*sabi.SyncDataConn")
+					assert.Equal(t, r1.ToTypeName, "*sabi.AsyncDataConn")
+				default:
+					panic(err.Error())
+				}
 			default:
 				panic(err.Error())
 			}
@@ -1541,7 +1731,7 @@ func TestOfLogicRunner(t *testing.T) {
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
 
-		assert.Equal(t, logger.Logs(), []string{
+		assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
 			"SyncDataSrc#New 1",
 			"SyncDataSrc#New 2",
 			"SyncDataSrc#Setup 1",
@@ -1553,9 +1743,9 @@ func TestOfLogicRunner(t *testing.T) {
 			"SyncDataConn#Rollback 1",
 			"SyncDataConn#Rollback 2",
 			"SyncDataConn#OnTxnFailure 1",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-conn.go line:152}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-conn.go line:152}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-conn.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-conn.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#OnTxnFailure 2",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-conn.go line:152}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-conn.go line:152}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-conn.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToCastDataConn{Name:bar FromTypeName:*sabi.SyncDataConn ToTypeName:*sabi.AsyncDataConn} file:data-conn.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Close 2",
 			"SyncDataConn#Close 1",
 			"SyncDataSrc#Close 2",
@@ -1598,10 +1788,18 @@ func TestOfLogicRunner(t *testing.T) {
 				return errs.Ok()
 			})
 
-			switch r := err.Reason().(type) {
-			case NoDataSrcToCreateDataConn:
-				assert.Equal(t, r.Name, "xxx")
-				assert.Equal(t, r.TypeName, "*sabi.SyncDataConn")
+			switch r0 := err.Reason().(type) {
+			case FailToRunLogic:
+				assert.Len(t, r0.Errors, 1)
+				assert.Equal(t, r0.Errors[0].Index, 0)
+				assert.Equal(t, r0.Errors[0].Name, "LogicRunner#Txn(logic)")
+				switch r1 := r0.Errors[0].Err.Reason().(type) {
+				case NoDataSrcToCreateDataConn:
+					assert.Equal(t, r1.Name, "xxx")
+					assert.Equal(t, r1.TypeName, "*sabi.SyncDataConn")
+				default:
+					panic(err.Error())
+				}
 			default:
 				panic(err.Error())
 			}
@@ -1626,7 +1824,7 @@ func TestOfLogicRunner(t *testing.T) {
 			"SyncDataConn#New 1",
 			"SyncDataConn#Rollback 1",
 			"SyncDataConn#OnTxnFailure 1",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.NoDataSrcToCreateDataConn{Name:xxx TypeName:*sabi.SyncDataConn} file:data-acc.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.NoDataSrcToCreateDataConn{Name:xxx TypeName:*sabi.SyncDataConn} file:data-acc.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Close 1",
 			"SyncDataSrc#Close 2",
 			"SyncDataSrc#Close 1",
@@ -1837,10 +2035,18 @@ func TestOfLogicRunner(t *testing.T) {
 				runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
 
 				err := runner.Txn(FugaFugaFugaLogic)
-				switch r := err.Reason().(type) {
-				case FailToCastDataHub:
-					assert.Equal(t, r.FromTypeName, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
-					assert.Equal(t, r.ToTypeName, "sabi.FailToCastData")
+				switch r0 := err.Reason().(type) {
+				case FailToRunLogic:
+					assert.Len(t, r0.Errors, 1)
+					assert.Equal(t, r0.Errors[0].Index, 0)
+					assert.Equal(t, r0.Errors[0].Name, "LogicRunner#Txn(logic)")
+					switch r1 := r0.Errors[0].Err.Reason().(type) {
+					case FailToCastDataHub:
+						assert.Equal(t, r1.FromTypeName, "*struct { sabi.GettingDataAcc; sabi.SettingDataAcc; sabi.NestingDataAcc }")
+						assert.Equal(t, r1.ToTypeName, "sabi.FailToCastData")
+					default:
+						panic(err.Error())
+					}
 				default:
 					panic(err.Error())
 				}
@@ -1857,558 +2063,722 @@ func TestOfLogicRunner(t *testing.T) {
 		})
 	})
 
-	t.Run("panic: run logic", func(t *testing.T) {
-		logger := NewLogger()
+	t.Run("panic", func(t *testing.T) {
+		t.Run("run logic", func(t *testing.T) {
+			logger := NewLogger()
 
-		func() {
-			runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
-				return da
-			}))
+			func() {
+				runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
+					return da
+				}))
 
-			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
-			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
+				runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
+				runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
 
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
-			assert.True(t, runner.dataAcc.localDataSrcManager.local)
-			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.False(t, runner.dataAcc.fixed)
-
-			defer func() {
-				p := recover()
-				assert.Equal(t, p, "run logic panic")
-
-				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
 				assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
 				assert.True(t, runner.dataAcc.localDataSrcManager.local)
 				assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-				assert.True(t, runner.dataAcc.fixed)
+				assert.False(t, runner.dataAcc.fixed)
+
+				defer func() {
+					p := recover()
+					assert.Equal(t, p, "run logic panic")
+
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+					assert.True(t, runner.dataAcc.localDataSrcManager.local)
+					assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+					assert.True(t, runner.dataAcc.fixed)
+
+					runner.Run(func(da *DataAcc) errs.Err {
+						logger.PushBack("Don't run this logic")
+						return errs.Ok()
+					})
+				}()
+
+				runner.Run(func(da *DataAcc) errs.Err {
+					conn1, err := da.GetDataConn[*SyncDataConn]("foo")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn1)
+					conn2, err := da.GetDataConn[*SyncDataConn]("bar")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn2)
+					logger.PushBack("Run the logic but panicked")
+					panic("run logic panic")
+				})
 			}()
 
-			runner.Run(func(da *DataAcc) errs.Err {
-				conn1, err := da.GetDataConn[*SyncDataConn]("foo")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn1)
-				conn2, err := da.GetDataConn[*SyncDataConn]("bar")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn2)
-				logger.PushBack("Run the logic but panicked")
-				panic("run logic panic")
+			assert.Equal(t, logger.Logs(), []string{
+				"SyncDataSrc#New 1",
+				"SyncDataSrc#New 2",
+				"SyncDataSrc#Setup 1",
+				"SyncDataSrc#Setup 2",
+				"SyncDataSrc#CreateDataConn 1",
+				"SyncDataConn#New 1",
+				"SyncDataSrc#CreateDataConn 2",
+				"SyncDataConn#New 2",
+				"Run the logic but panicked",
+				"SyncDataConn#Abend 2",
+				"SyncDataConn#Abend 1",
+				"SyncDataSrc#Close 2",
+				"SyncDataSrc#Close 1",
 			})
-		}()
-
-		assert.Equal(t, logger.Logs(), []string{
-			"SyncDataSrc#New 1",
-			"SyncDataSrc#New 2",
-			"SyncDataSrc#Setup 1",
-			"SyncDataSrc#Setup 2",
-			"SyncDataSrc#CreateDataConn 1",
-			"SyncDataConn#New 1",
-			"SyncDataSrc#CreateDataConn 2",
-			"SyncDataConn#New 2",
-			"Run the logic but panicked",
-			"SyncDataConn#Abend 2",
-			"SyncDataConn#Abend 1",
-			"SyncDataSrc#Close 2",
-			"SyncDataSrc#Close 1",
 		})
-	})
 
-	t.Run("panic: run close", func(t *testing.T) {
-		t.Skip()
+		t.Run("run close", func(t *testing.T) {
+			logger := NewLogger()
 
-		logger := NewLogger()
+			func() {
+				runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
+					return da
+				}))
 
-		func() {
-			runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
-				return da
-			}))
+				runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
+				runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_ClosePanicked))
 
-			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
-			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_ClosePanicked))
-
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
-			assert.True(t, runner.dataAcc.localDataSrcManager.local)
-			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.False(t, runner.dataAcc.fixed)
-
-			defer func() {
-				p := recover()
-				assert.Equal(t, p, "close panicked")
-
-				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
 				assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
 				assert.True(t, runner.dataAcc.localDataSrcManager.local)
 				assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-				assert.True(t, runner.dataAcc.fixed)
+				assert.False(t, runner.dataAcc.fixed)
+
+				defer func() {
+					p := recover()
+					assert.Equal(t, p, "close panicked")
+
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+					assert.True(t, runner.dataAcc.localDataSrcManager.local)
+					assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+					assert.True(t, runner.dataAcc.fixed)
+				}()
+
+				runner.Run(func(da *DataAcc) errs.Err {
+					conn1, err := da.GetDataConn[*SyncDataConn]("foo")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn1)
+					conn2, err := da.GetDataConn[*SyncDataConn]("bar")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn2)
+					logger.PushBack("Run the logic")
+					return errs.Ok()
+				})
 			}()
 
-			runner.Run(func(da *DataAcc) errs.Err {
-				conn1, err := da.GetDataConn[*SyncDataConn]("foo")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn1)
-				conn2, err := da.GetDataConn[*SyncDataConn]("bar")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn2)
-				logger.PushBack("Run the logic")
-				return errs.Ok()
+			assert.Equal(t, logger.Logs(), []string{
+				"SyncDataSrc#New 1",
+				"SyncDataSrc#New 2",
+				"SyncDataSrc#Setup 1",
+				"SyncDataSrc#Setup 2",
+				"SyncDataSrc#CreateDataConn 1",
+				"SyncDataConn#New 1",
+				"SyncDataSrc#CreateDataConn 2",
+				"SyncDataConn#New 2",
+				"Run the logic",
+				"SyncDataConn#Close 2 panicked",
+				"SyncDataConn#Close 1",
+				"SyncDataSrc#Close 2",
+				"SyncDataSrc#Close 1",
 			})
-		}()
-
-		assert.Equal(t, logger.Logs(), []string{
-			"SyncDataSrc#New 1",
-			"SyncDataSrc#New 2",
-			"SyncDataSrc#Setup 1",
-			"SyncDataSrc#Setup 2",
-			"SyncDataSrc#CreateDataConn 1",
-			"SyncDataConn#New 1",
-			"SyncDataSrc#CreateDataConn 2",
-			"SyncDataConn#New 2",
-			"Run the logic",
-			"SyncDataConn#Close 2 panicked",
-			"SyncDataConn#Close 1",
-			"SyncDataSrc#Close 2",
-			"SyncDataSrc#Close 1",
 		})
-	})
 
-	t.Run("panic: txn logic", func(t *testing.T) {
-		t.Skip()
+		t.Run("txn logic", func(t *testing.T) {
+			logger := NewLogger()
 
-		logger := NewLogger()
+			func() {
+				runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
+					return da
+				}))
 
-		func() {
-			runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
-				return da
-			}))
+				runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
+				runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
 
-			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
-			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
-
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
-			assert.True(t, runner.dataAcc.localDataSrcManager.local)
-			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.False(t, runner.dataAcc.fixed)
-
-			defer func() {
-				p := recover()
-				assert.Equal(t, p, "run logic panic")
-
-				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
 				assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
 				assert.True(t, runner.dataAcc.localDataSrcManager.local)
 				assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-				assert.True(t, runner.dataAcc.fixed)
+				assert.False(t, runner.dataAcc.fixed)
+
+				defer func() {
+					p := recover()
+					assert.Equal(t, p, "run logic panic")
+
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+					assert.True(t, runner.dataAcc.localDataSrcManager.local)
+					assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+					assert.True(t, runner.dataAcc.fixed)
+
+					runner.Txn(func(da *DataAcc) errs.Err {
+						logger.PushBack("Don't run this logic")
+						return errs.Ok()
+					})
+				}()
+
+				runner.Txn(func(da *DataAcc) errs.Err {
+					conn1, err := da.GetDataConn[*SyncDataConn]("foo")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn1)
+					conn2, err := da.GetDataConn[*SyncDataConn]("bar")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn2)
+					logger.PushBack("Run the logic but panicked")
+					panic("run logic panic")
+				})
 			}()
 
-			runner.Txn(func(da *DataAcc) errs.Err {
-				conn1, err := da.GetDataConn[*SyncDataConn]("foo")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn1)
-				conn2, err := da.GetDataConn[*SyncDataConn]("bar")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn2)
-				logger.PushBack("Run the logic but panicked")
-				panic("run logic panic")
+			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
+				"SyncDataSrc#New 1",
+				"SyncDataSrc#New 2",
+				"SyncDataSrc#Setup 1",
+				"SyncDataSrc#Setup 2",
+				"SyncDataSrc#CreateDataConn 1",
+				"SyncDataConn#New 1",
+				"SyncDataSrc#CreateDataConn 2",
+				"SyncDataConn#New 2",
+				"Run the logic but panicked",
+				"SyncDataConn#Rollback 1",
+				"SyncDataConn#Rollback 2",
+				"SyncDataConn#OnTxnFailure 1",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicRunner#Txn(logic) Payload:run logic panic Stack:*****} file:panic.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicRunner#Txn(logic) Payload:run logic panic Stack:*****} file:panic.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#OnTxnFailure 2",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicRunner#Txn(logic) Payload:run logic panic Stack:*****} file:panic.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInLogic Name:LogicRunner#Txn(logic) Payload:run logic panic Stack:*****} file:panic.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#Abend 2",
+				"SyncDataConn#Abend 1",
+				"SyncDataSrc#Close 2",
+				"SyncDataSrc#Close 1",
 			})
-		}()
-
-		assert.Equal(t, logger.Logs(), []string{
-			"SyncDataSrc#New 1",
-			"SyncDataSrc#New 2",
-			"SyncDataSrc#Setup 1",
-			"SyncDataSrc#Setup 2",
-			"SyncDataSrc#CreateDataConn 1",
-			"SyncDataConn#New 1",
-			"SyncDataSrc#CreateDataConn 2",
-			"SyncDataConn#New 2",
-			"Run the logic but panicked",
-			"SyncDataConn#Abend 2",
-			"SyncDataConn#Abend 1",
-			"SyncDataSrc#Close 2",
-			"SyncDataSrc#Close 1",
 		})
-	})
 
-	t.Run("panic: pre commit", func(t *testing.T) {
-		t.Skip()
+		t.Run("pre commit", func(t *testing.T) {
+			logger := NewLogger()
 
-		logger := NewLogger()
+			func() {
+				runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
+					return da
+				}))
 
-		func() {
-			runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
-				return da
-			}))
+				runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_PreCommitPanicked))
+				runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
 
-			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_PreCommitPanicked))
-			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
-
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
-			assert.True(t, runner.dataAcc.localDataSrcManager.local)
-			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.False(t, runner.dataAcc.fixed)
-
-			defer func() {
-				p := recover()
-				assert.Equal(t, p, "preCommit panicked")
-
-				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
 				assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
 				assert.True(t, runner.dataAcc.localDataSrcManager.local)
 				assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-				assert.True(t, runner.dataAcc.fixed)
+				assert.False(t, runner.dataAcc.fixed)
+
+				defer func() {
+					p := recover()
+					assert.Equal(t, p, "preCommit panicked")
+
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+					assert.True(t, runner.dataAcc.localDataSrcManager.local)
+					assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+					assert.True(t, runner.dataAcc.fixed)
+				}()
+
+				runner.Txn(func(da *DataAcc) errs.Err {
+					conn1, err := da.GetDataConn[*SyncDataConn]("foo")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn1)
+					conn2, err := da.GetDataConn[*SyncDataConn]("bar")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn2)
+					logger.PushBack("Run the logic")
+					return errs.Ok()
+				})
 			}()
 
-			runner.Txn(func(da *DataAcc) errs.Err {
-				conn1, err := da.GetDataConn[*SyncDataConn]("foo")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn1)
-				conn2, err := da.GetDataConn[*SyncDataConn]("bar")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn2)
-				logger.PushBack("Run the logic")
-				return errs.Ok()
+			assert.Equal(t, logger.Logs(), []string{
+				"SyncDataSrc#New 1",
+				"SyncDataSrc#New 2",
+				"SyncDataSrc#Setup 1",
+				"SyncDataSrc#Setup 2",
+				"SyncDataSrc#CreateDataConn 1",
+				"SyncDataConn#New 1",
+				"SyncDataSrc#CreateDataConn 2",
+				"SyncDataConn#New 2",
+				"Run the logic",
+				"SyncDataConn#PreCommit 1 panicked",
+				"SyncDataConn#Rollback 1",
+				"SyncDataConn#Rollback 2",
+				"SyncDataConn#OnTxnFailure 1",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:PreCommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInPreCommit Name:foo Payload:preCommit panicked Stack:*****} file:panic.go line:123}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#OnTxnFailure 2",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:PreCommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInPreCommit Name:foo Payload:preCommit panicked Stack:*****} file:panic.go line:123}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#Abend 2",
+				"SyncDataConn#Abend 1",
+				"SyncDataSrc#Close 2",
+				"SyncDataSrc#Close 1",
 			})
-		}()
-
-		assert.Equal(t, logger.Logs(), []string{
-			"SyncDataSrc#New 1",
-			"SyncDataSrc#New 2",
-			"SyncDataSrc#Setup 1",
-			"SyncDataSrc#Setup 2",
-			"SyncDataSrc#CreateDataConn 1",
-			"SyncDataConn#New 1",
-			"SyncDataSrc#CreateDataConn 2",
-			"SyncDataConn#New 2",
-			"Run the logic",
-			"SyncDataConn#PreCommit 1 panicked",
-			"SyncDataConn#Abend 2",
-			"SyncDataConn#Abend 1",
-			"SyncDataSrc#Close 2",
-			"SyncDataSrc#Close 1",
 		})
-	})
 
-	t.Run("panic: commit", func(t *testing.T) {
-		t.Skip()
+		t.Run("commit", func(t *testing.T) {
+			logger := NewLogger()
 
-		logger := NewLogger()
+			func() {
+				runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
+					return da
+				}))
 
-		func() {
-			runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
-				return da
-			}))
+				runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_CommitPanicked))
+				runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
 
-			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_CommitPanicked))
-			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
-
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
-			assert.True(t, runner.dataAcc.localDataSrcManager.local)
-			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.False(t, runner.dataAcc.fixed)
-
-			defer func() {
-				p := recover()
-				assert.Equal(t, p, "commit panicked")
-
-				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
 				assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
 				assert.True(t, runner.dataAcc.localDataSrcManager.local)
 				assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-				assert.True(t, runner.dataAcc.fixed)
+				assert.False(t, runner.dataAcc.fixed)
+
+				defer func() {
+					p := recover()
+					assert.Equal(t, p, "commit panicked")
+
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+					assert.True(t, runner.dataAcc.localDataSrcManager.local)
+					assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+					assert.True(t, runner.dataAcc.fixed)
+				}()
+
+				runner.Txn(func(da *DataAcc) errs.Err {
+					conn1, err := da.GetDataConn[*SyncDataConn]("foo")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn1)
+					conn2, err := da.GetDataConn[*SyncDataConn]("bar")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn2)
+					logger.PushBack("Run the logic")
+					return errs.Ok()
+				})
 			}()
 
-			runner.Txn(func(da *DataAcc) errs.Err {
-				conn1, err := da.GetDataConn[*SyncDataConn]("foo")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn1)
-				conn2, err := da.GetDataConn[*SyncDataConn]("bar")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn2)
-				logger.PushBack("Run the logic")
-				return errs.Ok()
+			assert.Equal(t, logger.Logs(), []string{
+				"SyncDataSrc#New 1",
+				"SyncDataSrc#New 2",
+				"SyncDataSrc#Setup 1",
+				"SyncDataSrc#Setup 2",
+				"SyncDataSrc#CreateDataConn 1",
+				"SyncDataConn#New 1",
+				"SyncDataSrc#CreateDataConn 2",
+				"SyncDataConn#New 2",
+				"Run the logic",
+				"SyncDataConn#PreCommit 1",
+				"SyncDataConn#PreCommit 2",
+				"SyncDataConn#Commit 1 panicked",
+				"SyncDataConn#Rollback 1",
+				"SyncDataConn#Rollback 2",
+				"SyncDataConn#OnTxnFailure 1",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:CommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInCommit Name:foo Payload:commit panicked Stack:*****} file:panic.go line:123}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#OnTxnFailure 2",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:CommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInCommit Name:foo Payload:commit panicked Stack:*****} file:panic.go line:123}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByUncommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#Abend 2",
+				"SyncDataConn#Abend 1",
+				"SyncDataSrc#Close 2",
+				"SyncDataSrc#Close 1",
 			})
-		}()
-
-		assert.Equal(t, logger.Logs(), []string{
-			"SyncDataSrc#New 1",
-			"SyncDataSrc#New 2",
-			"SyncDataSrc#Setup 1",
-			"SyncDataSrc#Setup 2",
-			"SyncDataSrc#CreateDataConn 1",
-			"SyncDataConn#New 1",
-			"SyncDataSrc#CreateDataConn 2",
-			"SyncDataConn#New 2",
-			"Run the logic",
-			"SyncDataConn#PreCommit 1",
-			"SyncDataConn#PreCommit 2",
-			"SyncDataConn#Commit 1 panicked",
-			"SyncDataConn#Abend 2",
-			"SyncDataConn#Abend 1",
-			"SyncDataSrc#Close 2",
-			"SyncDataSrc#Close 1",
 		})
-	})
 
-	t.Run("panic: post commit", func(t *testing.T) {
-		t.Skip()
+		t.Run("post commit", func(t *testing.T) {
+			logger := NewLogger()
 
-		logger := NewLogger()
+			func() {
+				runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
+					return da
+				}))
 
-		func() {
-			runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
-				return da
-			}))
+				runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_PostCommitPanicked))
+				runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
 
-			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_PostCommitPanicked))
-			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
-
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
-			assert.True(t, runner.dataAcc.localDataSrcManager.local)
-			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.False(t, runner.dataAcc.fixed)
-
-			defer func() {
-				p := recover()
-				assert.Equal(t, p, "postCommit panicked")
-
-				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
 				assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
 				assert.True(t, runner.dataAcc.localDataSrcManager.local)
 				assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-				assert.True(t, runner.dataAcc.fixed)
+				assert.False(t, runner.dataAcc.fixed)
+
+				defer func() {
+					p := recover()
+					assert.Equal(t, p, "postCommit panicked")
+
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+					assert.True(t, runner.dataAcc.localDataSrcManager.local)
+					assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+					assert.True(t, runner.dataAcc.fixed)
+				}()
+
+				runner.Txn(func(da *DataAcc) errs.Err {
+					conn1, err := da.GetDataConn[*SyncDataConn]("foo")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn1)
+					conn2, err := da.GetDataConn[*SyncDataConn]("bar")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn2)
+					logger.PushBack("Run the logic")
+					return errs.Ok()
+				})
 			}()
 
-			runner.Txn(func(da *DataAcc) errs.Err {
-				conn1, err := da.GetDataConn[*SyncDataConn]("foo")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn1)
-				conn2, err := da.GetDataConn[*SyncDataConn]("bar")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn2)
-				logger.PushBack("Run the logic")
-				return errs.Ok()
+			assert.Equal(t, logger.Logs(), []string{
+				"SyncDataSrc#New 1",
+				"SyncDataSrc#New 2",
+				"SyncDataSrc#Setup 1",
+				"SyncDataSrc#Setup 2",
+				"SyncDataSrc#CreateDataConn 1",
+				"SyncDataConn#New 1",
+				"SyncDataSrc#CreateDataConn 2",
+				"SyncDataConn#New 2",
+				"Run the logic",
+				"SyncDataConn#PreCommit 1",
+				"SyncDataConn#PreCommit 2",
+				"SyncDataConn#Commit 1",
+				"SyncDataConn#Commit 2",
+				"SyncDataConn#PostCommit 1 panicked",
+				"SyncDataConn#PostCommit 2",
+				"SyncDataConn#OnTxnFailure 1",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:PostCommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInPostCommit Name:foo Payload:postCommit panicked Stack:*****} file:panic.go line:123}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByCommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#OnTxnFailure 2",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:PostCommitFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInPostCommit Name:foo Payload:postCommit panicked Stack:*****} file:panic.go line:123}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:NoneByCommitted Err:github.com/sttk/errs.Err {}} Rollback:{State:NoneByNotRolledBack Err:github.com/sttk/errs.Err {}}}]",
+				"SyncDataConn#Abend 2",
+				"SyncDataConn#Abend 1",
+				"SyncDataSrc#Close 2",
+				"SyncDataSrc#Close 1",
 			})
-		}()
-
-		assert.Equal(t, logger.Logs(), []string{
-			"SyncDataSrc#New 1",
-			"SyncDataSrc#New 2",
-			"SyncDataSrc#Setup 1",
-			"SyncDataSrc#Setup 2",
-			"SyncDataSrc#CreateDataConn 1",
-			"SyncDataConn#New 1",
-			"SyncDataSrc#CreateDataConn 2",
-			"SyncDataConn#New 2",
-			"Run the logic",
-			"SyncDataConn#PreCommit 1",
-			"SyncDataConn#PreCommit 2",
-			"SyncDataConn#Commit 1",
-			"SyncDataConn#Commit 2",
-			"SyncDataConn#PostCommit 1 panicked",
-			"SyncDataConn#Abend 2",
-			"SyncDataConn#Abend 1",
-			"SyncDataSrc#Close 2",
-			"SyncDataSrc#Close 1",
 		})
-	})
 
-	t.Run("panic: rollback", func(t *testing.T) {
-		t.Skip()
+		t.Run("rollback", func(t *testing.T) {
+			logger := NewLogger()
 
-		logger := NewLogger()
+			func() {
+				runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
+					return da
+				}))
 
-		func() {
-			runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
-				return da
-			}))
+				runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_RollbackPanicked))
+				runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_RollbackPanicked))
 
-			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_RollbackPanicked))
-			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_RollbackPanicked))
-
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
-			assert.True(t, runner.dataAcc.localDataSrcManager.local)
-			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.False(t, runner.dataAcc.fixed)
-
-			defer func() {
-				p := recover()
-				assert.Equal(t, p, "rollback panicked")
-
-				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
 				assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
 				assert.True(t, runner.dataAcc.localDataSrcManager.local)
 				assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-				assert.True(t, runner.dataAcc.fixed)
+				assert.False(t, runner.dataAcc.fixed)
+
+				defer func() {
+					p := recover()
+					assert.Equal(t, p, "rollback panicked")
+
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+					assert.True(t, runner.dataAcc.localDataSrcManager.local)
+					assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+					assert.True(t, runner.dataAcc.fixed)
+				}()
+
+				runner.Txn(func(da *DataAcc) errs.Err {
+					conn1, err := da.GetDataConn[*SyncDataConn]("foo")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn1)
+					conn2, err := da.GetDataConn[*SyncDataConn]("bar")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn2)
+					logger.PushBack("Run the logic but error")
+					return errs.New("run logic error")
+				})
 			}()
 
-			runner.Txn(func(da *DataAcc) errs.Err {
-				conn1, err := da.GetDataConn[*SyncDataConn]("foo")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn1)
-				conn2, err := da.GetDataConn[*SyncDataConn]("bar")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn2)
-				logger.PushBack("Run the logic but error")
-				return errs.New("run logic error")
+			assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
+				"SyncDataSrc#New 1",
+				"SyncDataSrc#New 2",
+				"SyncDataSrc#Setup 1",
+				"SyncDataSrc#Setup 2",
+				"SyncDataSrc#CreateDataConn 1",
+				"SyncDataConn#New 1",
+				"SyncDataSrc#CreateDataConn 2",
+				"SyncDataConn#New 2",
+				"Run the logic but error",
+				"SyncDataConn#Rollback 1 panicked",
+				"SyncDataConn#Rollback 2 panicked",
+				"SyncDataConn#OnTxnFailure 1",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:run logic error file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInRollback Name:foo Payload:rollback panicked Stack:*****} file:panic.go line:***}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:run logic error file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInRollback Name:bar Payload:rollback panicked Stack:*****} file:panic.go line:***}}}]",
+				"SyncDataConn#OnTxnFailure 2",
+				"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:run logic error file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInRollback Name:foo Payload:rollback panicked Stack:*****} file:panic.go line:***}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicRunner#Txn(logic) Err:github.com/sttk/errs.Err {reason:run logic error file:logic-runner_test.go line:***}}]} file:logic-runner.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.Panicked{Phase:PanicInRollback Name:bar Payload:rollback panicked Stack:*****} file:panic.go line:***}}}]",
+				"SyncDataConn#Abend 2",
+				"SyncDataConn#Abend 1",
+				"SyncDataSrc#Close 2",
+				"SyncDataSrc#Close 1",
 			})
-		}()
-
-		assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
-			"SyncDataSrc#New 1",
-			"SyncDataSrc#New 2",
-			"SyncDataSrc#Setup 1",
-			"SyncDataSrc#Setup 2",
-			"SyncDataSrc#CreateDataConn 1",
-			"SyncDataConn#New 1",
-			"SyncDataSrc#CreateDataConn 2",
-			"SyncDataConn#New 2",
-			"Run the logic but error",
-			"SyncDataConn#Rollback 1 panicked",
-			"SyncDataConn#Rollback 2 panicked",
-			"SyncDataConn#OnTxnFailure 1",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:run logic error file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:rollback panicked file:data-conn.go line:***}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:run logic error file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:rollback panicked file:data-conn.go line:***}}}]",
-			"SyncDataConn#OnTxnFailure 2",
-			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:run logic error file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:rollback panicked file:data-conn.go line:***}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:run logic error file:logic-runner_test.go line:***}} Rollback:{State:RollbackFailure Err:github.com/sttk/errs.Err {reason:rollback panicked file:data-conn.go line:***}}}]",
-			"SyncDataConn#Abend 2",
-			"SyncDataConn#Abend 1",
-			"SyncDataSrc#Close 2",
-			"SyncDataSrc#Close 1",
 		})
-	})
 
-	t.Run("panic: close", func(t *testing.T) {
-		t.Skip()
+		t.Run("close", func(t *testing.T) {
+			logger := NewLogger()
 
-		logger := NewLogger()
+			func() {
+				runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
+					return da
+				}))
 
-		func() {
-			runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
-				return da
-			}))
+				runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_ClosePanicked))
+				runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_ClosePanicked))
 
-			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_ClosePanicked))
-			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_ClosePanicked))
-
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
-			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
-			assert.True(t, runner.dataAcc.localDataSrcManager.local)
-			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
-			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.False(t, runner.dataAcc.fixed)
-
-			defer func() {
-				p := recover()
-				assert.Equal(t, p, "close panicked")
-
-				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
 				assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
 				assert.True(t, runner.dataAcc.localDataSrcManager.local)
 				assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 				assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-				assert.True(t, runner.dataAcc.fixed)
+				assert.False(t, runner.dataAcc.fixed)
+
+				defer func() {
+					p := recover()
+					assert.Equal(t, p, "close panicked")
+
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+					assert.True(t, runner.dataAcc.localDataSrcManager.local)
+					assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+					assert.True(t, runner.dataAcc.fixed)
+				}()
+
+				runner.Txn(func(da *DataAcc) errs.Err {
+					conn1, err := da.GetDataConn[*SyncDataConn]("foo")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn1)
+					conn2, err := da.GetDataConn[*SyncDataConn]("bar")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn2)
+					logger.PushBack("Run the logic")
+					return errs.Ok()
+				})
 			}()
 
-			runner.Txn(func(da *DataAcc) errs.Err {
-				conn1, err := da.GetDataConn[*SyncDataConn]("foo")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn1)
-				conn2, err := da.GetDataConn[*SyncDataConn]("bar")
-				if err.IsNotOk() {
-					return err
-				}
-				assert.NotNil(t, conn2)
-				logger.PushBack("Run the logic")
-				return errs.Ok()
+			assert.Equal(t, logger.Logs(), []string{
+				"SyncDataSrc#New 1",
+				"SyncDataSrc#New 2",
+				"SyncDataSrc#Setup 1",
+				"SyncDataSrc#Setup 2",
+				"SyncDataSrc#CreateDataConn 1",
+				"SyncDataConn#New 1",
+				"SyncDataSrc#CreateDataConn 2",
+				"SyncDataConn#New 2",
+				"Run the logic",
+				"SyncDataConn#PreCommit 1",
+				"SyncDataConn#PreCommit 2",
+				"SyncDataConn#Commit 1",
+				"SyncDataConn#Commit 2",
+				"SyncDataConn#PostCommit 1",
+				"SyncDataConn#PostCommit 2",
+				"SyncDataConn#Close 2 panicked",
+				"SyncDataConn#Close 1 panicked",
+				"SyncDataSrc#Close 2",
+				"SyncDataSrc#Close 1",
 			})
-		}()
+		})
 
-		assert.Equal(t, logger.Logs(), []string{
-			"SyncDataSrc#New 1",
-			"SyncDataSrc#New 2",
-			"SyncDataSrc#Setup 1",
-			"SyncDataSrc#Setup 2",
-			"SyncDataSrc#CreateDataConn 1",
-			"SyncDataConn#New 1",
-			"SyncDataSrc#CreateDataConn 2",
-			"SyncDataConn#New 2",
-			"Run the logic",
-			"SyncDataConn#PreCommit 1",
-			"SyncDataConn#PreCommit 2",
-			"SyncDataConn#Commit 1",
-			"SyncDataConn#Commit 2",
-			"SyncDataConn#PostCommit 1",
-			"SyncDataConn#PostCommit 2",
-			"SyncDataConn#Close 2 panicked",
-			"SyncDataConn#Close 1 panicked",
-			"SyncDataSrc#Close 2",
-			"SyncDataSrc#Close 1",
+		t.Run("close data src", func(t *testing.T) {
+			logger := NewLogger()
+
+			func() {
+				runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
+					return da
+				}))
+				defer func() {
+					p := recover()
+					assert.Equal(t, p, "close panicked")
+
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+					assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+					assert.True(t, runner.dataAcc.localDataSrcManager.local)
+					assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+					assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+					assert.False(t, runner.dataAcc.fixed)
+				}()
+
+				runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_CloseDsPanicked))
+				runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_CloseDsPanicked))
+
+				assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 2)
+				assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+				assert.True(t, runner.dataAcc.localDataSrcManager.local)
+				assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+				assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+				assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+				assert.False(t, runner.dataAcc.fixed)
+
+				runner.Txn(func(da *DataAcc) errs.Err {
+					conn1, err := da.GetDataConn[*SyncDataConn]("foo")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn1)
+					conn2, err := da.GetDataConn[*SyncDataConn]("bar")
+					if err.IsNotOk() {
+						return err
+					}
+					assert.NotNil(t, conn2)
+					logger.PushBack("Run the logic")
+					return errs.Ok()
+				})
+
+				runner.Close()
+			}()
+
+			assert.Equal(t, logger.Logs(), []string{
+				"SyncDataSrc#New 1",
+				"SyncDataSrc#New 2",
+				"SyncDataSrc#Setup 1",
+				"SyncDataSrc#Setup 2",
+				"SyncDataSrc#CreateDataConn 1",
+				"SyncDataConn#New 1",
+				"SyncDataSrc#CreateDataConn 2",
+				"SyncDataConn#New 2",
+				"Run the logic",
+				"SyncDataConn#PreCommit 1",
+				"SyncDataConn#PreCommit 2",
+				"SyncDataConn#Commit 1",
+				"SyncDataConn#Commit 2",
+				"SyncDataConn#PostCommit 1",
+				"SyncDataConn#PostCommit 2",
+				"SyncDataConn#Close 2",
+				"SyncDataConn#Close 1",
+				"SyncDataSrc#Close 2 panicked",
+				"SyncDataSrc#Close 1 panicked",
+			})
+		})
+
+		t.Run("Disuses but DataSrc#Close panicked", func(t *testing.T) {
+			logger := NewLogger()
+
+			func() {
+				runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
+					return da
+				}))
+
+				defer func() {
+					panicked := recover()
+					assert.Equal(t, panicked, "close panicked")
+				}()
+
+				runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_CloseDsPanicked))
+				err := runner.Run(func(data *DataAcc) errs.Err {
+					return errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				runner.Disuses("foo")
+			}()
+
+			assert.Equal(t, logger.Logs(), []string{
+				"SyncDataSrc#New 1",
+				"SyncDataSrc#Setup 1",
+				"SyncDataSrc#Close 1 panicked",
+			})
+		})
+
+		t.Run("Run but DataSrc#Setup panicked", func(t *testing.T) {
+			logger := NewLogger()
+
+			func() {
+				runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
+					return da
+				}))
+				defer runner.Close()
+
+				defer func() {
+					panicked := recover()
+					assert.Equal(t, panicked, "setup panicked")
+				}()
+
+				runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_SetupPanicked))
+				_ = runner.Run(func(data *DataAcc) errs.Err {
+					return errs.Ok()
+				})
+			}()
+		})
+
+		t.Run("Txn but DataSrc#Setup panicked", func(t *testing.T) {
+			logger := NewLogger()
+
+			func() {
+				runner := NewLogicRunner(NewDataHub(func(da *DataAcc) any {
+					return da
+				}))
+				defer runner.Close()
+
+				defer func() {
+					panicked := recover()
+					assert.Equal(t, panicked, "setup panicked")
+				}()
+
+				runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_SetupPanicked))
+				_ = runner.Txn(func(data *DataAcc) errs.Err {
+					return errs.Ok()
+				})
+			}()
 		})
 	})
 }

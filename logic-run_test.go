@@ -766,8 +766,6 @@ func TestLogicRun(t *testing.T) {
 	})
 
 	t.Run("panic: Close", func(t *testing.T) {
-		t.Skip()
-
 		logger := NewLogger()
 
 		func() {
@@ -830,6 +828,32 @@ func TestLogicRun(t *testing.T) {
 			"SyncDataConn#Close 2 panicked",
 			"SyncDataConn#Close 1 panicked",
 			"SyncDataSrc#Close 2",
+			"SyncDataSrc#Close 1",
+		})
+	})
+
+	t.Run("panic: create LogicRun but DataSrc#Setup panicked", func(t *testing.T) {
+		logger := NewLogger()
+
+		func() {
+			runner := NewLogicRunner(NewDataHub(func(acc *DataAcc) any {
+				return acc
+			}))
+			defer runner.Close()
+
+			defer func() {
+				panicked := recover()
+				assert.Equal(t, panicked, "setup panicked")
+			}()
+
+			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_SetupPanicked))
+
+			_ = runner.Start().End()
+		}()
+
+		assert.Equal(t, logger.Logs(), []string{
+			"SyncDataSrc#New 1",
+			"SyncDataSrc#Setup 1 panicked",
 			"SyncDataSrc#Close 1",
 		})
 	})

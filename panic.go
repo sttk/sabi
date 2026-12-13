@@ -179,10 +179,6 @@ func abendSafely(dc DataConn) {
 }
 
 func closeDataSrcSafely(ds DataSrc) (recovered any) {
-	if ds == nil {
-		return nil
-	}
-
 	defer func() {
 		if r := recover(); r != nil {
 			recovered = r

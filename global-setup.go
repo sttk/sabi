@@ -39,7 +39,10 @@ func Uses(name string, ds DataSrc) {
 // initialized data sources and returns an error wrapper.
 func Setup() errs.Err {
 	if globalDataSrcsFixed.CompareAndSwap(false, true) {
-		errors := globalDataSrcManager.setup()
+		errors, panicked := globalDataSrcManager.setup()
+		if panicked != nil {
+			panic(panicked)
+		}
 		if len(errors) > 0 {
 			globalDataSrcManager.close()
 			return errs.New(FailToSetupGlobalDataSrcs{Errors: errors})
@@ -56,7 +59,10 @@ func Setup() errs.Err {
 // an error wrapper.
 func SetupWithOrder(names ...string) errs.Err {
 	if globalDataSrcsFixed.CompareAndSwap(false, true) {
-		errors := globalDataSrcManager.setupWithOrder(names)
+		errors, panicked := globalDataSrcManager.setupWithOrder(names)
+		if panicked != nil {
+			panic(panicked)
+		}
 		if len(errors) > 0 {
 			globalDataSrcManager.close()
 			return errs.New(FailToSetupGlobalDataSrcs{Errors: errors})
@@ -69,5 +75,7 @@ func SetupWithOrder(names ...string) errs.Err {
 // Shutdown cleans up and closes all global data sources that were successfully initialized,
 // releasing resources like connection pools.
 func Shutdown() {
-	globalDataSrcManager.close()
+	if panicked := globalDataSrcManager.close(); panicked != nil {
+		panic(panicked)
+	}
 }

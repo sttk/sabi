@@ -26,7 +26,10 @@ func TestDataSrc(t *testing.T) {
 
 		func() {
 			manager := newDataSrcManager(true)
-			defer manager.close()
+			defer func() {
+				panicked := manager.close()
+				assert.Nil(t, panicked)
+			}()
 
 			ds1 := NewSyncDataSrc(1, logger, Fail_None)
 			manager.add("foo", ds1)
@@ -61,7 +64,10 @@ func TestDataSrc(t *testing.T) {
 
 		func() {
 			manager := newDataSrcManager(true)
-			defer manager.close()
+			defer func() {
+				panicked := manager.close()
+				assert.Nil(t, panicked)
+			}()
 
 			manager.isAbnormal = true
 
@@ -88,7 +94,11 @@ func TestDataSrc(t *testing.T) {
 
 		func() {
 			manager := newDataSrcManager(true)
-			//defer manager.close()  // to see Close logs by remove
+			defer func() {
+				// to see Close logs by remove
+				//panicked := manager.close()
+				//assert.Nil(t, panicked)
+			}()
 
 			ds1 := NewSyncDataSrc(1, logger, Fail_None)
 			manager.add("foo", ds1)
@@ -96,8 +106,9 @@ func TestDataSrc(t *testing.T) {
 			ds2 := NewAsyncDataSrc(2, logger, Fail_None)
 			manager.add("bar", ds2)
 
-			errors := manager.setup()
+			errors, panicked := manager.setup()
 			assert.Len(t, errors, 0)
+			assert.Nil(t, panicked)
 
 			ds3 := NewSyncDataSrc(3, logger, Fail_None)
 			manager.add("baz", ds3)
@@ -110,35 +121,40 @@ func TestDataSrc(t *testing.T) {
 			assert.Len(t, manager.listUnready, 2)
 			assert.Len(t, manager.listReady, 2)
 
-			manager.remove("baz")
+			panicked = manager.remove("baz")
+			assert.Nil(t, panicked)
 
 			assert.True(t, manager.local)
 			assert.False(t, manager.isAbnormal)
 			assert.Len(t, manager.listUnready, 1)
 			assert.Len(t, manager.listReady, 2)
 
-			manager.remove("foo")
+			panicked = manager.remove("foo")
+			assert.Nil(t, panicked)
 
 			assert.True(t, manager.local)
 			assert.False(t, manager.isAbnormal)
 			assert.Len(t, manager.listUnready, 1)
 			assert.Len(t, manager.listReady, 1)
 
-			manager.remove("xxx") // A non-existent DataSrc
+			panicked = manager.remove("xxx") // A non-existent DataSrc
+			assert.Nil(t, panicked)
 
 			assert.True(t, manager.local)
 			assert.False(t, manager.isAbnormal)
 			assert.Len(t, manager.listUnready, 1)
 			assert.Len(t, manager.listReady, 1)
 
-			manager.remove("qux")
+			panicked = manager.remove("qux")
+			assert.Nil(t, panicked)
 
 			assert.True(t, manager.local)
 			assert.False(t, manager.isAbnormal)
 			assert.Len(t, manager.listUnready, 0)
 			assert.Len(t, manager.listReady, 1)
 
-			manager.remove("bar")
+			panicked = manager.remove("bar")
+			assert.Nil(t, panicked)
 
 			assert.True(t, manager.local)
 			assert.False(t, manager.isAbnormal)
@@ -163,7 +179,9 @@ func TestDataSrc(t *testing.T) {
 
 		func() {
 			manager := newDataSrcManager(true)
-			defer manager.close()
+			defer func() {
+				assert.Nil(t, manager.close())
+			}()
 
 			ds1 := NewSyncDataSrc(1, logger, Fail_None)
 			manager.add("foo", ds1)
@@ -174,8 +192,9 @@ func TestDataSrc(t *testing.T) {
 			ds3 := NewSyncDataSrc(3, logger, Fail_Setup)
 			manager.add("bar", ds3)
 
-			var errors = manager.setup()
+			errors, panicked := manager.setup()
 			assert.Len(t, errors, 1)
+			assert.Nil(t, panicked)
 
 			assert.True(t, manager.local)
 			assert.False(t, manager.isAbnormal)
@@ -188,7 +207,8 @@ func TestDataSrc(t *testing.T) {
 			assert.Equal(t, manager.listUnready[2].ds, ds3)
 			assert.Len(t, manager.listReady, 0)
 
-			manager.remove("foo")
+			panicked = manager.remove("foo")
+			assert.Nil(t, panicked)
 
 			assert.True(t, manager.local)
 			assert.False(t, manager.isAbnormal)
@@ -204,7 +224,10 @@ func TestDataSrc(t *testing.T) {
 
 		func() {
 			manager := newDataSrcManager(true)
-			defer manager.close()
+			defer func() {
+				panicked := manager.close()
+				assert.Nil(t, panicked)
+			}()
 
 			ds1 := NewSyncDataSrc(1, logger, Fail_None)
 			dsCont1 := dataSrcContainer{local: true, name: "foo", ds: ds1}
@@ -227,10 +250,10 @@ func TestDataSrc(t *testing.T) {
 			assert.Len(t, manager.listUnready, 2)
 			assert.Len(t, manager.listReady, 2)
 
-			manager.remove("baz")
-			manager.remove("foo")
-			manager.remove("qux")
-			manager.remove("bar")
+			assert.Nil(t, manager.remove("baz"))
+			assert.Nil(t, manager.remove("foo"))
+			assert.Nil(t, manager.remove("qux"))
+			assert.Nil(t, manager.remove("bar"))
 		}()
 
 		assert.Equal(t, logger.Logs(), []string{
@@ -248,7 +271,10 @@ func TestDataSrc(t *testing.T) {
 
 		func() {
 			manager := newDataSrcManager(true)
-			defer manager.close()
+			defer func() {
+				panicked := manager.close()
+				assert.Nil(t, panicked)
+			}()
 
 			ds1 := NewSyncDataSrc(1, logger, Fail_None)
 			manager.add("foo", ds1)
@@ -256,8 +282,9 @@ func TestDataSrc(t *testing.T) {
 			ds2 := NewAsyncDataSrc(2, logger, Fail_None)
 			manager.add("bar", ds2)
 
-			errors := manager.setup()
+			errors, panicked := manager.setup()
 			assert.Len(t, errors, 0)
+			assert.Nil(t, panicked)
 
 			ds3 := NewSyncDataSrc(3, logger, Fail_None)
 			manager.add("baz", ds3)
@@ -298,8 +325,9 @@ func TestDataSrc(t *testing.T) {
 			ds1 := NewSyncDataSrc(1, logger, Fail_None)
 			manager.add("foo", ds1)
 
-			errors := manager.setup()
+			errors, panicked := manager.setup()
 			assert.Len(t, errors, 0)
+			assert.Nil(t, panicked)
 
 			assert.True(t, manager.local)
 			assert.False(t, manager.isAbnormal)
@@ -320,8 +348,9 @@ func TestDataSrc(t *testing.T) {
 			manager.add("bar", ds2)
 			manager.add("baz", ds3)
 
-			errors = manager.setup()
+			errors, panicked = manager.setup()
 			assert.Len(t, errors, 0)
+			assert.Nil(t, panicked)
 
 			manager.copyDsReadyToMap(contMap)
 			assert.Equal(t, len(contMap), 3)
@@ -347,8 +376,9 @@ func TestDataSrc(t *testing.T) {
 			ds2 := NewSyncDataSrc(2, logger, Fail_None)
 			manager.add("bar", ds2)
 
-			errors := manager.setup()
+			errors, panicked := manager.setup()
 			assert.Len(t, errors, 0)
+			assert.Nil(t, panicked)
 
 			contMap := make(map[string]dataSrcContainer)
 			manager.copyDsReadyToMap(contMap)
@@ -360,10 +390,11 @@ func TestDataSrc(t *testing.T) {
 			assert.Equal(t, contMap["bar"].name, "bar")
 			assert.NotNil(t, contMap["bar"].ds)
 
-			manager.remove("foo")
+			assert.Nil(t, manager.remove("foo"))
 
-			errors = manager.setup()
+			errors, panicked = manager.setup()
 			assert.Len(t, errors, 0)
+			assert.Nil(t, panicked)
 
 			contMap = make(map[string]dataSrcContainer)
 			manager.copyDsReadyToMap(contMap)
@@ -380,14 +411,17 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				assert.True(t, manager.local)
 				assert.Len(t, manager.listUnready, 0)
 				assert.Len(t, manager.listReady, 0)
 
-				errors := manager.setup()
+				errors, panicked := manager.setup()
 				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.Len(t, manager.listUnready, 0)
@@ -402,7 +436,9 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
@@ -414,8 +450,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				errors := manager.setup()
+				errors, panicked := manager.setup()
 				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.Len(t, manager.listUnready, 0)
@@ -437,7 +474,9 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
@@ -452,7 +491,8 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 3)
 				assert.Len(t, manager.listReady, 0)
 
-				errors := manager.setup()
+				errors, panicked := manager.setup()
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.Len(t, manager.listUnready, 3)
@@ -480,7 +520,9 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				manager.add("foo", nil)
 
@@ -488,8 +530,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 1)
 				assert.Len(t, manager.listReady, 0)
 
-				errors := manager.setup()
+				errors, panicked := manager.setup()
 				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.Len(t, manager.listUnready, 0)
@@ -504,7 +547,9 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
@@ -517,8 +562,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				errors := manager.setup()
+				errors, panicked := manager.setup()
 				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -539,7 +585,9 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
@@ -561,7 +609,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Equal(t, manager.listUnready[2].ds, ds3)
 				assert.Len(t, manager.listReady, 0)
 
-				errors := manager.setup()
+				errors, panicked := manager.setup()
+				assert.Nil(t, panicked)
+
 				assert.Len(t, errors, 1)
 				assert.Equal(t, errors[0].Index, 2)
 				assert.Equal(t, errors[0].Name, "bar")
@@ -578,7 +628,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Equal(t, manager.listUnready[2].ds, ds3)
 				assert.Len(t, manager.listReady, 0)
 
-				errors = manager.setup()
+				errors, panicked = manager.setup()
+				assert.Nil(t, panicked)
+
 				assert.Len(t, errors, 1)
 				assert.Equal(t, errors[0].Index, 2)
 				assert.Equal(t, errors[0].Name, "bar")
@@ -616,14 +668,17 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				assert.True(t, manager.local)
 				assert.Len(t, manager.listUnready, 0)
 				assert.Len(t, manager.listReady, 0)
 
-				errors := manager.setupWithOrder([]string{"bar", "foo"})
+				errors, panicked := manager.setupWithOrder([]string{"bar", "foo"})
 				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.Len(t, manager.listUnready, 0)
@@ -638,7 +693,9 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
@@ -654,8 +711,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 3)
 				assert.Len(t, manager.listReady, 0)
 
-				errors := manager.setupWithOrder([]string{"bar", "foo", "xxx"})
+				errors, panicked := manager.setupWithOrder([]string{"bar", "foo", "xxx"})
 				assert.Empty(t, errors)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -683,7 +741,9 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
@@ -699,7 +759,8 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 3)
 				assert.Len(t, manager.listReady, 0)
 
-				errors := manager.setupWithOrder([]string{"foo", "bar"})
+				errors, panicked := manager.setupWithOrder([]string{"foo", "bar"})
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -728,7 +789,9 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
@@ -741,8 +804,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				errors := manager.setupWithOrder([]string{"foo"})
+				errors, panicked := manager.setupWithOrder([]string{"foo"})
 				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -763,7 +827,9 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
@@ -785,8 +851,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Equal(t, manager.listUnready[2].ds, ds3)
 				assert.Len(t, manager.listReady, 0)
 
-				errors := manager.setupWithOrder([]string{"foo", "bar"})
+				errors, panicked := manager.setupWithOrder([]string{"foo", "bar"})
 				assert.Len(t, errors, 1)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -799,8 +866,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Equal(t, manager.listUnready[2].ds, ds3)
 				assert.Len(t, manager.listReady, 0)
 
-				errors = manager.setupWithOrder([]string{"foo", "bar"})
+				errors, panicked = manager.setupWithOrder([]string{"foo", "bar"})
 				assert.Len(t, errors, 1)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -813,8 +881,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Equal(t, manager.listUnready[2].ds, ds3)
 				assert.Len(t, manager.listReady, 0)
 
-				errors = manager.setupWithOrder([]string{"foo", "xxx", "bar"})
+				errors, panicked = manager.setupWithOrder([]string{"foo", "xxx", "bar"})
 				assert.Len(t, errors, 1)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -852,7 +921,9 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
@@ -865,8 +936,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				var errors = manager.setupWithOrder([]string{"foo", "foo"})
+				errors, panicked := manager.setupWithOrder([]string{"foo", "foo"})
 				assert.Empty(t, errors)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -889,7 +961,9 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
@@ -905,8 +979,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 3)
 				assert.Len(t, manager.listReady, 0)
 
-				var errors = manager.setupWithOrder([]string{"baz", "baz", "foo"})
+				errors, panicked := manager.setupWithOrder([]string{"baz", "baz", "foo"})
 				assert.Empty(t, errors)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -932,7 +1007,9 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
@@ -947,13 +1024,13 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 3)
 				assert.Len(t, manager.listReady, 0)
 
-				errors := manager.setupWithOrder([]string{"baz", "foo", "xxx"})
+				errors, panicked := manager.setupWithOrder([]string{"baz", "foo", "xxx"})
+				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.Len(t, manager.listUnready, 0)
 				assert.Len(t, manager.listReady, 3)
-
-				assert.Len(t, errors, 0)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -974,7 +1051,9 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer manager.close()
+				defer func() {
+					assert.Nil(t, manager.close())
+				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
@@ -986,13 +1065,13 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				errors := manager.setupWithOrder([]string{"bar", "xxx", "foo"})
+				errors, panicked := manager.setupWithOrder([]string{"bar", "xxx", "foo"})
+				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.Len(t, manager.listUnready, 0)
 				assert.Len(t, manager.listReady, 2)
-
-				assert.Len(t, errors, 0)
 			}()
 		})
 
@@ -1003,7 +1082,7 @@ func TestDataSrc(t *testing.T) {
 				manager := newDataSrcManager(true)
 
 				defer func() {
-					manager.close()
+					assert.Nil(t, manager.close())
 
 					assert.True(t, manager.local)
 					assert.False(t, manager.isAbnormal)
@@ -1022,7 +1101,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				manager.setup()
+				errors, panicked := manager.setup()
+				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -1040,7 +1121,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 2)
 
-				manager.setup()
+				errors, panicked = manager.setup()
+				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -1071,7 +1154,7 @@ func TestDataSrc(t *testing.T) {
 				manager := newDataSrcManager(true)
 
 				defer func() {
-					manager.close()
+					assert.Nil(t, manager.close())
 
 					assert.True(t, manager.local)
 					assert.False(t, manager.isAbnormal)
@@ -1090,7 +1173,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				manager.setup()
+				errors, panicked := manager.setup()
+				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -1108,7 +1193,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 2)
 
-				manager.setup()
+				errors, panicked = manager.setup()
+				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -1137,7 +1224,7 @@ func TestDataSrc(t *testing.T) {
 				manager := newDataSrcManager(true)
 
 				defer func() {
-					manager.close()
+					assert.Nil(t, manager.close())
 
 					assert.True(t, manager.local)
 					assert.False(t, manager.isAbnormal)
@@ -1156,16 +1243,18 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				var errors = manager.setup()
+				errors, panicked := manager.setup()
 				assert.Len(t, errors, 1)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				errors = manager.setup()
+				errors, panicked = manager.setup()
 				assert.Len(t, errors, 1)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -1193,18 +1282,6 @@ func TestDataSrc(t *testing.T) {
 			func() {
 				manager := newDataSrcManager(true)
 
-				defer func() {
-					p := recover()
-					assert.Equal(t, p, "setup panicked")
-
-					// manager.close()
-
-					assert.True(t, manager.local)
-					assert.True(t, manager.isAbnormal)
-					assert.Len(t, manager.listUnready, 0)
-					assert.Len(t, manager.listReady, 0)
-				}()
-
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
 
@@ -1216,8 +1293,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				var errors = manager.setup()
+				errors, panicked := manager.setup()
 				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -1235,7 +1313,16 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 2)
 
-				errors = manager.setup()
+				errors, panicked = manager.setup()
+				assert.Len(t, errors, 1)
+				assert.Equal(t, panicked, "setup panicked")
+
+				// assert.Nil(t, manager.close())
+
+				assert.True(t, manager.local)
+				assert.True(t, manager.isAbnormal)
+				assert.Len(t, manager.listUnready, 0)
+				assert.Len(t, manager.listReady, 0)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -1261,7 +1348,7 @@ func TestDataSrc(t *testing.T) {
 				manager := newDataSrcManager(true)
 
 				defer func() {
-					manager.close()
+					assert.Nil(t, manager.close())
 
 					assert.True(t, manager.local)
 					assert.False(t, manager.isAbnormal)
@@ -1280,8 +1367,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				var errors = manager.setupWithOrder([]string{"bar", "foo"})
+				errors, panicked := manager.setupWithOrder([]string{"bar", "foo"})
 				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -1299,8 +1387,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 2)
 
-				errors = manager.setupWithOrder([]string{"qux", "baz"})
+				errors, panicked = manager.setupWithOrder([]string{"qux", "baz"})
 				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -1331,7 +1420,7 @@ func TestDataSrc(t *testing.T) {
 				manager := newDataSrcManager(true)
 
 				defer func() {
-					manager.close()
+					assert.Nil(t, manager.close())
 
 					assert.True(t, manager.local)
 					assert.False(t, manager.isAbnormal)
@@ -1350,8 +1439,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				var errors = manager.setupWithOrder([]string{"bar", "foo"})
+				errors, panicked := manager.setupWithOrder([]string{"bar", "foo"})
 				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -1369,8 +1459,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 2)
 
-				errors = manager.setupWithOrder([]string{"qux", "baz"})
+				errors, panicked = manager.setupWithOrder([]string{"qux", "baz"})
 				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -1399,7 +1490,7 @@ func TestDataSrc(t *testing.T) {
 				manager := newDataSrcManager(true)
 
 				defer func() {
-					manager.close()
+					assert.Nil(t, manager.close())
 
 					assert.True(t, manager.local)
 					assert.False(t, manager.isAbnormal)
@@ -1418,16 +1509,18 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				var errors = manager.setupWithOrder([]string{"bar", "foo"})
+				errors, panicked := manager.setupWithOrder([]string{"bar", "foo"})
 				assert.Len(t, errors, 1)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				errors = manager.setupWithOrder([]string{"foo", "bar"})
+				errors, panicked = manager.setupWithOrder([]string{"foo", "bar"})
 				assert.Len(t, errors, 1)
+				assert.Nil(t, panicked)
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
@@ -1453,18 +1546,6 @@ func TestDataSrc(t *testing.T) {
 			func() {
 				manager := newDataSrcManager(true)
 
-				defer func() {
-					p := recover()
-					assert.Equal(t, p, "setup panicked")
-
-					//manager.close()
-
-					assert.True(t, manager.local)
-					assert.True(t, manager.isAbnormal)
-					assert.Len(t, manager.listUnready, 0)
-					assert.Len(t, manager.listReady, 0)
-				}()
-
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
 
@@ -1476,8 +1557,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				var errors = manager.setupWithOrder([]string{"bar", "foo"})
+				errors, panicked := manager.setupWithOrder([]string{"bar", "foo"})
 				assert.Len(t, errors, 0)
+				assert.Nil(t, panicked)
 
 				ds3 := NewSyncDataSrc(3, logger, Fail_None)
 				manager.add("baz", ds3)
@@ -1490,11 +1572,15 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 2)
 
-				errors = manager.setupWithOrder([]string{"baz", "qux"})
+				errors, panicked = manager.setupWithOrder([]string{"baz", "qux"})
+				assert.Len(t, errors, 1)
+				assert.Equal(t, panicked, "setup panicked")
+
+				//manager.close()
 
 				assert.True(t, manager.local)
-				assert.False(t, manager.isAbnormal)
-				assert.Len(t, manager.listUnready, 2)
+				assert.True(t, manager.isAbnormal)
+				assert.Len(t, manager.listUnready, 0)
 				assert.Len(t, manager.listReady, 0)
 			}()
 
@@ -1520,22 +1606,19 @@ func TestDataSrc(t *testing.T) {
 			func() {
 				manager := newDataSrcManager(true)
 
-				defer func() {
-					p := recover()
-					assert.Equal(t, p, "setup panicked")
-
-					assert.True(t, manager.local)
-					assert.True(t, manager.isAbnormal)
-					assert.Len(t, manager.listUnready, 0)
-					assert.Len(t, manager.listReady, 0)
-				}()
-
 				ds1 := NewSyncDataSrc(1, logger, Fail_SetupPanicked)
 				manager.add("a", ds1)
 
 				// "x" is not registered, so orderedIndexes becomes [invalid, 0].
 				// closeOnFatal receives [0:2) = [invalid, 0].
-				manager.setupWithOrder([]string{"x", "a"})
+				errors, panicked := manager.setupWithOrder([]string{"x", "a"})
+				assert.Len(t, errors, 1)
+				assert.Equal(t, panicked, "setup panicked")
+
+				assert.True(t, manager.local)
+				assert.True(t, manager.isAbnormal)
+				assert.Len(t, manager.listUnready, 0)
+				assert.Len(t, manager.listReady, 0)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -1550,16 +1633,6 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-
-				defer func() {
-					p := recover()
-					assert.Equal(t, p, "setup panicked")
-
-					assert.True(t, manager.local)
-					assert.True(t, manager.isAbnormal)
-					assert.Len(t, manager.listUnready, 0)
-					assert.Len(t, manager.listReady, 0)
-				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_None)
 				manager.add("foo", ds1)
@@ -1581,7 +1654,9 @@ func TestDataSrc(t *testing.T) {
 				assert.Equal(t, manager.listUnready[2].ds, ds3)
 				assert.Len(t, manager.listReady, 0)
 
-				var errors = manager.setup()
+				errors, panicked := manager.setup()
+				assert.Nil(t, panicked)
+
 				assert.Len(t, errors, 1)
 				assert.Equal(t, errors[0].Index, 2)
 				assert.Equal(t, errors[0].Name, "bar")
@@ -1600,7 +1675,14 @@ func TestDataSrc(t *testing.T) {
 
 				manager.listUnready[2].ds.(*SyncDataSrc).fail = Fail_SetupPanicked
 
-				manager.setup()
+				errors, panicked = manager.setup()
+				assert.Len(t, errors, 1)
+				assert.Equal(t, panicked, "setup panicked")
+
+				assert.True(t, manager.local)
+				assert.True(t, manager.isAbnormal)
+				assert.Len(t, manager.listUnready, 0)
+				assert.Len(t, manager.listReady, 0)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -1625,10 +1707,6 @@ func TestDataSrc(t *testing.T) {
 
 			func() {
 				manager := newDataSrcManager(true)
-				defer func() {
-					p := recover()
-					assert.Equal(t, p, "close panicked")
-				}()
 
 				ds1 := NewSyncDataSrc(1, logger, Fail_CloseDsPanicked)
 				dsConn1 := dataSrcContainer{local: true, name: "foo", ds: ds1}
@@ -1639,12 +1717,14 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 0)
 				assert.Len(t, manager.listReady, 1)
 
-				manager.remove("foo")
+				panicked := manager.remove("foo")
 
 				assert.True(t, manager.local)
 				assert.False(t, manager.isAbnormal)
 				assert.Len(t, manager.listUnready, 0)
 				assert.Len(t, manager.listReady, 0)
+
+				assert.Equal(t, panicked, "close panicked")
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -1656,24 +1736,18 @@ func TestDataSrc(t *testing.T) {
 		t.Run("close but panicked", func(t *testing.T) {
 			logger := NewLogger()
 
-			func() {
-				manager := newDataSrcManager(true)
-				defer func() {
-					p := recover()
-					assert.Equal(t, p, "close panicked")
-				}()
+			manager := newDataSrcManager(true)
 
-				ds1 := NewSyncDataSrc(1, logger, Fail_CloseDsPanicked)
-				dsConn1 := dataSrcContainer{local: true, name: "foo", ds: ds1}
-				manager.listReady = append(manager.listReady, dsConn1)
+			ds1 := NewSyncDataSrc(1, logger, Fail_CloseDsPanicked)
+			dsConn1 := dataSrcContainer{local: true, name: "foo", ds: ds1}
+			manager.listReady = append(manager.listReady, dsConn1)
 
-				ds2 := NewSyncDataSrc(2, logger, Fail_None)
-				dsConn2 := dataSrcContainer{local: true, name: "bar", ds: ds2}
-				manager.listReady = append(manager.listReady, dsConn2)
+			ds2 := NewSyncDataSrc(2, logger, Fail_None)
+			dsConn2 := dataSrcContainer{local: true, name: "bar", ds: ds2}
+			manager.listReady = append(manager.listReady, dsConn2)
 
-				manager.close()
-				assert.Fail(t, "bad")
-			}()
+			panicked := manager.close()
+			assert.Equal(t, panicked, "close panicked")
 
 			assert.Equal(t, logger.Logs(), []string{
 				"SyncDataSrc#New 1",
@@ -1700,18 +1774,14 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				defer func() {
-					r := recover()
-					assert.Equal(t, r, "setup panicked")
+				errors, panicked := manager.setup()
+				assert.Len(t, errors, 1)
+				assert.Equal(t, panicked, "setup panicked")
 
-					assert.True(t, manager.local)
-					assert.True(t, manager.isAbnormal)
-					assert.Len(t, manager.listUnready, 0)
-					assert.Len(t, manager.listReady, 0)
-				}()
-
-				manager.setup()
-				assert.Fail(t, "bad")
+				assert.True(t, manager.local)
+				assert.True(t, manager.isAbnormal)
+				assert.Len(t, manager.listUnready, 0)
+				assert.Len(t, manager.listReady, 0)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -1739,18 +1809,14 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				defer func() {
-					r := recover()
-					assert.Equal(t, r, "setup panicked")
+				errors, panicked := manager.setup()
+				assert.Len(t, errors, 1)
+				assert.Equal(t, panicked, "setup panicked")
 
-					assert.True(t, manager.local)
-					assert.True(t, manager.isAbnormal)
-					assert.Len(t, manager.listUnready, 0)
-					assert.Len(t, manager.listReady, 0)
-				}()
-
-				manager.setup()
-				assert.Fail(t, "bad")
+				assert.True(t, manager.local)
+				assert.True(t, manager.isAbnormal)
+				assert.Len(t, manager.listUnready, 0)
+				assert.Len(t, manager.listReady, 0)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -1783,18 +1849,14 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 3)
 				assert.Len(t, manager.listReady, 0)
 
-				defer func() {
-					r := recover()
-					assert.Equal(t, r, "close panicked")
+				errors, panicked := manager.setup()
+				assert.Len(t, errors, 1)
+				assert.Equal(t, panicked, "close panicked")
 
-					assert.True(t, manager.local)
-					assert.True(t, manager.isAbnormal)
-					assert.Len(t, manager.listUnready, 0)
-					assert.Len(t, manager.listReady, 0)
-				}()
-
-				manager.setup()
-				assert.Fail(t, "bad")
+				assert.True(t, manager.local)
+				assert.True(t, manager.isAbnormal)
+				assert.Len(t, manager.listUnready, 0)
+				assert.Len(t, manager.listReady, 0)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -1827,18 +1889,14 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				defer func() {
-					p := recover()
-					assert.Equal(t, p, "setup panicked")
+				errors, panicked := manager.setupWithOrder([]string{"bar"})
+				assert.Len(t, errors, 1)
+				assert.Equal(t, panicked, "setup panicked")
 
-					assert.True(t, manager.local)
-					assert.True(t, manager.isAbnormal)
-					assert.Len(t, manager.listUnready, 0)
-					assert.Len(t, manager.listReady, 0)
-				}()
-
-				manager.setupWithOrder([]string{"bar"})
-				assert.Fail(t, "bad")
+				assert.True(t, manager.local)
+				assert.True(t, manager.isAbnormal)
+				assert.Len(t, manager.listUnready, 0)
+				assert.Len(t, manager.listReady, 0)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -1868,18 +1926,14 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 2)
 				assert.Len(t, manager.listReady, 0)
 
-				defer func() {
-					p := recover()
-					assert.Equal(t, p, "setup panicked")
+				errors, panicked := manager.setupWithOrder([]string{"bar"})
+				assert.Len(t, errors, 1)
+				assert.Equal(t, panicked, "setup panicked")
 
-					assert.True(t, manager.local)
-					assert.True(t, manager.isAbnormal)
-					assert.Len(t, manager.listUnready, 0)
-					assert.Len(t, manager.listReady, 0)
-				}()
-
-				manager.setupWithOrder([]string{"bar"})
-				assert.Fail(t, "bad")
+				assert.True(t, manager.local)
+				assert.True(t, manager.isAbnormal)
+				assert.Len(t, manager.listUnready, 0)
+				assert.Len(t, manager.listReady, 0)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{
@@ -1912,18 +1966,14 @@ func TestDataSrc(t *testing.T) {
 				assert.Len(t, manager.listUnready, 3)
 				assert.Len(t, manager.listReady, 0)
 
-				defer func() {
-					p := recover()
-					assert.Equal(t, p, "close panicked")
+				errors, panicked := manager.setupWithOrder([]string{"bar", "baz"})
+				assert.Len(t, errors, 1)
+				assert.Equal(t, panicked, "close panicked")
 
-					assert.True(t, manager.local)
-					assert.True(t, manager.isAbnormal)
-					assert.Len(t, manager.listUnready, 0)
-					assert.Len(t, manager.listReady, 0)
-				}()
-
-				manager.setupWithOrder([]string{"bar", "baz"})
-				assert.Fail(t, "bad")
+				assert.True(t, manager.local)
+				assert.True(t, manager.isAbnormal)
+				assert.Len(t, manager.listUnready, 0)
+				assert.Len(t, manager.listReady, 0)
 			}()
 
 			assert.Equal(t, logger.Logs(), []string{

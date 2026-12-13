@@ -123,13 +123,11 @@ func (mgr *dataSrcManager) add(name string, ds DataSrc) {
 	mgr.listUnready = append(mgr.listUnready, dataSrcContainer{local: mgr.local, name: name, ds: ds})
 }
 
-func (mgr *dataSrcManager) remove(name string) {
-	var firstPanic any
-
+func (mgr *dataSrcManager) remove(name string) (panicked any) {
 	mgr.listReady = slices.DeleteFunc(mgr.listReady, func(cont dataSrcContainer) bool {
 		if cont.name == name {
-			if p := closeDataSrcSafely(cont.ds); p != nil && firstPanic == nil {
-				firstPanic = p
+			if p := closeDataSrcSafely(cont.ds); p != nil && panicked == nil {
+				panicked = p
 			}
 			return true
 		} else {
@@ -140,25 +138,19 @@ func (mgr *dataSrcManager) remove(name string) {
 		return (cont.name == name || cont.ds == nil)
 	})
 
-	if firstPanic != nil {
-		panic(firstPanic)
-	}
+	return panicked
 }
 
-func (mgr *dataSrcManager) close() {
-	var firstPanic any
-
+func (mgr *dataSrcManager) close() (panicked any) {
 	for i := len(mgr.listReady) - 1; i >= 0; i-- {
-		if p := closeDataSrcSafely(mgr.listReady[i].ds); p != nil && firstPanic == nil {
-			firstPanic = p
+		if p := closeDataSrcSafely(mgr.listReady[i].ds); p != nil && panicked == nil {
+			panicked = p
 		}
 	}
 	mgr.listReady = nil
 	mgr.listUnready = nil
 
-	if firstPanic != nil {
-		panic(firstPanic)
-	}
+	return panicked
 }
 
 type nullableInt struct {
@@ -197,12 +189,11 @@ func (mgr *dataSrcManager) closeOnPanic(indices []nullableInt) {
 	mgr.listUnready = nil
 }
 
-func (mgr *dataSrcManager) setup() (errors []ErrEntry) {
+func (mgr *dataSrcManager) setup() (errors []ErrEntry, panicked any) {
 	if len(mgr.listUnready) == 0 {
-		return errors
+		return errors, nil
 	}
 
-	var firstPanic any
 	ag := AsyncGroup{}
 
 	dedup := make(map[string]struct{}, len(mgr.listReady)+len(mgr.listUnready))
@@ -223,8 +214,8 @@ func (mgr *dataSrcManager) setup() (errors []ErrEntry) {
 		ag.name = mgr.listUnready[i].name
 		ag.index = i
 		err, p := callSafely(&ag, PanicInSetup, mgr.listUnready[i].ds.Setup)
-		if p != nil && firstPanic == nil {
-			firstPanic = p
+		if p != nil && panicked == nil {
+			panicked = p
 		}
 		if err.IsNotOk() {
 			ag.addErr(ag.index, ag.name, err)
@@ -235,9 +226,9 @@ func (mgr *dataSrcManager) setup() (errors []ErrEntry) {
 	nDone := ag.index + 1
 	errors = ag.join()
 
-	if firstPanic != nil {
+	if panicked != nil {
 		mgr.closeOnPanic(makeIndices(nDone))
-		panic(firstPanic)
+		return errors, panicked
 	}
 
 	if len(errors) == 0 {
@@ -247,29 +238,28 @@ func (mgr *dataSrcManager) setup() (errors []ErrEntry) {
 			}
 		}
 		mgr.listUnready = nil
-		return errors
+		return errors, panicked
 	}
 
 	for i := nDone - 1; i >= 0; i-- {
 		if mgr.listUnready[i].ds == nil {
 			continue
 		}
-		if p := closeDataSrcSafely(mgr.listUnready[i].ds); p != nil && firstPanic == nil {
-			firstPanic = p
+		if p := closeDataSrcSafely(mgr.listUnready[i].ds); p != nil && panicked == nil {
+			panicked = p
 		}
 	}
 
-	if firstPanic != nil {
+	if panicked != nil {
 		mgr.closeOnPanic(nil)
-		panic(firstPanic)
+		return errors, panicked
 	}
-
-	return errors
+	return errors, nil
 }
 
-func (mgr *dataSrcManager) setupWithOrder(names []string) (errors []ErrEntry) {
+func (mgr *dataSrcManager) setupWithOrder(names []string) (errors []ErrEntry, panicked any) {
 	if len(mgr.listUnready) == 0 {
-		return errors
+		return errors, nil
 	}
 
 	orderedNames := make([]string, 0, len(names))
@@ -280,8 +270,8 @@ func (mgr *dataSrcManager) setupWithOrder(names []string) (errors []ErrEntry) {
 			orderedNames = append(orderedNames, nm)
 		}
 	}
-	cap := max(len(orderedNames), len(mgr.listUnready))
-	orderedIndexes := make([]nullableInt, len(orderedNames), cap)
+	capacity := max(len(orderedNames), len(mgr.listUnready))
+	orderedIndexes := make([]nullableInt, len(orderedNames), capacity)
 
 	dedup := make(map[string]struct{}, len(mgr.listReady)+len(mgr.listUnready))
 	for i := range mgr.listReady {
@@ -309,7 +299,6 @@ func (mgr *dataSrcManager) setupWithOrder(names []string) (errors []ErrEntry) {
 	}
 
 	nDone := 0
-	var firstPanic any
 	ag := AsyncGroup{}
 
 	for orderIndex, nullableListIndex := range orderedIndexes {
@@ -324,8 +313,8 @@ func (mgr *dataSrcManager) setupWithOrder(names []string) (errors []ErrEntry) {
 		ag.name = mgr.listUnready[listIndex].name
 		ag.index = listIndex
 		err, p := callSafely(&ag, PanicInSetup, mgr.listUnready[listIndex].ds.Setup)
-		if p != nil && firstPanic == nil {
-			firstPanic = p
+		if p != nil && panicked == nil {
+			panicked = p
 		}
 		if err.IsNotOk() {
 			ag.addErr(ag.index, ag.name, err)
@@ -335,9 +324,9 @@ func (mgr *dataSrcManager) setupWithOrder(names []string) (errors []ErrEntry) {
 
 	errors = ag.join()
 
-	if firstPanic != nil {
+	if panicked != nil {
 		mgr.closeOnPanic(orderedIndexes[0:nDone])
-		panic(firstPanic)
+		return errors, panicked
 	}
 
 	if len(errors) == 0 {
@@ -352,7 +341,7 @@ func (mgr *dataSrcManager) setupWithOrder(names []string) (errors []ErrEntry) {
 			mgr.listReady = append(mgr.listReady, mgr.listUnready[listIndex])
 		}
 		mgr.listUnready = nil
-		return errors
+		return errors, panicked
 	}
 
 	for orderIndex := nDone - 1; orderIndex >= 0; orderIndex-- {
@@ -364,17 +353,16 @@ func (mgr *dataSrcManager) setupWithOrder(names []string) (errors []ErrEntry) {
 		//if mgr.listUnready[listIndex].ds == nil { // impossible
 		//  continue
 		//}
-		if p := closeDataSrcSafely(mgr.listUnready[listIndex].ds); p != nil && firstPanic == nil {
-			firstPanic = p
+		if p := closeDataSrcSafely(mgr.listUnready[listIndex].ds); p != nil && panicked == nil {
+			panicked = p
 		}
 	}
 
-	if firstPanic != nil {
+	if panicked != nil {
 		mgr.closeOnPanic(nil)
-		panic(firstPanic)
+		return errors, panicked
 	}
-
-	return errors
+	return errors, nil
 }
 
 func (mgr *dataSrcManager) copyDsReadyToMap(contMap map[string]dataSrcContainer) {
