@@ -153,7 +153,6 @@ func (runner *LogicRunner) Txn[D any](logic func(D) errs.Err) errs.Err {
 	reports := runner.dataAcc.dataConnManager.newTxnFailureReports(err)
 	if err.IsOk() { // This is same that `panicked == nil`
 		err, panicked = runner.dataAcc.dataConnManager.commit(reports)
-	} else {
 	}
 
 	if err.IsNotOk() {
