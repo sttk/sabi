@@ -296,6 +296,7 @@ func (mgr *dataConnManager) rollback(reports []TxnFailureReport, prevPanicked an
 		if mgr.list[i].conn == nil {
 			continue
 		}
+		isCommittedErr := errs.Ok()
 		ag.name = mgr.list[i].name
 		ag.index = iRep
 		iRep++
@@ -304,7 +305,7 @@ func (mgr *dataConnManager) rollback(reports []TxnFailureReport, prevPanicked an
 			panicked = p
 		}
 		if err.IsNotOk() {
-			ag.addErr(ag.index, ag.name, err)
+			isCommittedErr = err
 		} else if committed {
 			if reports[ag.index].Cause.State == NoneByUncommitted {
 				reports[ag.index].Cause.State = NoneByCommitted
@@ -323,6 +324,9 @@ func (mgr *dataConnManager) rollback(reports []TxnFailureReport, prevPanicked an
 			ag.addErr(ag.index, ag.name, err)
 		} else {
 			reports[ag.index].Rollback.State = NoneByRolledBack
+			// If `rollback` succeeds after a panic in `isCommitted`, only indicate that an error
+			// occurred.
+			reports[ag.index].Rollback.Err = isCommittedErr
 		}
 	}
 	errors := ag.join()
