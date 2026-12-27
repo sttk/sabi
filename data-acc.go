@@ -36,6 +36,14 @@ type /* error reasons */ (
 		ToTypeName string
 	}
 
+	// GettingDataConnIsNotAllowedOutsideLogicExecution represents that using the GetDataConn
+	// method is prohibited outside LogicRunner#Run/Txn, LogicRun#Run/RunForce/RunOrBlock,
+	// LogicTxn#Run/RunForce/RunOrBlock.
+	GettingDataConnIsNotAllowedOutsideLogicExecution struct {
+		// Name is the registered name of the requested data connection.
+		Name string
+	}
+
 	// AbnormalState represents that the data hub is in an abnormal state and cannot be used.
 	AbnormalState struct{}
 )
@@ -160,6 +168,10 @@ func (acc *DataAcc) abend() {
 // It returns the connection and an error if no matching data source is found, connection
 // creation fails, or the connection cannot be cast to type C.
 func (acc *DataAcc) GetDataConn[C DataConn](name string) (C, errs.Err) {
+	if !acc.fixed {
+		var c C
+		return c, errs.New(GettingDataConnIsNotAllowedOutsideLogicExecution{Name: name})
+	}
 	return acc.dataConnManager.getOrAdd(name, func() (C, errs.Err) {
 		dsCont, ok := acc.dataSrcMap[name]
 		if !ok {

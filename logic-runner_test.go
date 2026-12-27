@@ -2017,6 +2017,62 @@ func TestLogicRunner(t *testing.T) {
 		})
 	})
 
+	t.Run("prohibit to use GetDataConn outside logic execution", func(t *testing.T) {
+		logger := NewLogger()
+
+		runner := NewLogicRunner(NewHogeDataHub)
+		defer runner.Close()
+
+		acc := runner.dataAcc
+
+		_, err := acc.GetDataConn[*SyncDataConn]("foo")
+		switch r := err.Reason().(type) {
+		case GettingDataConnIsNotAllowedOutsideLogicExecution:
+			assert.Equal(t, r.Name, "foo")
+		default:
+			panic(err)
+		}
+
+		runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
+		runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
+
+		_, err = acc.GetDataConn[*SyncDataConn]("foo")
+		switch r := err.Reason().(type) {
+		case GettingDataConnIsNotAllowedOutsideLogicExecution:
+			assert.Equal(t, r.Name, "foo")
+		default:
+			panic(err)
+		}
+
+		runner.Run(func(data *DataAcc) errs.Err {
+			_, err := acc.GetDataConn[*SyncDataConn]("foo")
+			assert.True(t, err.IsOk())
+			return errs.Ok()
+		})
+
+		_, err = acc.GetDataConn[*SyncDataConn]("foo")
+		switch r := err.Reason().(type) {
+		case GettingDataConnIsNotAllowedOutsideLogicExecution:
+			assert.Equal(t, r.Name, "foo")
+		default:
+			panic(err)
+		}
+
+		runner.Txn(func(data *DataAcc) errs.Err {
+			_, err := acc.GetDataConn[*SyncDataConn]("foo")
+			assert.True(t, err.IsOk())
+			return errs.Ok()
+		})
+
+		_, err = acc.GetDataConn[*SyncDataConn]("foo")
+		switch r := err.Reason().(type) {
+		case GettingDataConnIsNotAllowedOutsideLogicExecution:
+			assert.Equal(t, r.Name, "foo")
+		default:
+			panic(err)
+		}
+	})
+
 	t.Run("panic", func(t *testing.T) {
 		t.Run("run logic", func(t *testing.T) {
 			logger := NewLogger()
