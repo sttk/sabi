@@ -47,7 +47,6 @@ type DataAcc struct {
 	localDataSrcManager dataSrcManager
 	dataSrcMap          map[string]dataSrcContainer
 	dataConnManager     dataConnManager
-	dataConnMap         map[string]dataConnContainer
 	fixed               bool
 	dataHub             any
 }
@@ -64,7 +63,6 @@ func newDataAcc() *DataAcc {
 		localDataSrcManager: newDataSrcManager(true),
 		dataSrcMap:          dsMap,
 		dataConnManager:     newDataConnManager(),
-		dataConnMap:         make(map[string]dataConnContainer),
 		fixed:               false,
 	}
 }
@@ -81,7 +79,6 @@ func newDataAccWithCommitOrder(names []string) *DataAcc {
 		localDataSrcManager: newDataSrcManager(true),
 		dataSrcMap:          dsMap,
 		dataConnManager:     newDataConnManagerWithCommitOrder(names),
-		dataConnMap:         make(map[string]dataConnContainer),
 		fixed:               false,
 	}
 }
@@ -116,7 +113,6 @@ func (acc *DataAcc) disuses(name string) (panicked any) {
 }
 
 func (acc *DataAcc) close() (panicked any) {
-	clear(acc.dataConnMap)
 	clear(acc.dataSrcMap)
 
 	panicked = acc.dataConnManager.close()
@@ -142,8 +138,6 @@ func (acc *DataAcc) begin() (errs.Err, any) {
 }
 
 func (acc *DataAcc) end() (panicked any) {
-	clear(acc.dataConnMap)
-
 	panicked = acc.dataConnManager.close()
 	if panicked != nil {
 		return panicked
@@ -155,7 +149,6 @@ func (acc *DataAcc) end() (panicked any) {
 
 func (acc *DataAcc) abend() {
 	acc.localDataSrcManager.isAbnormal = true
-	clear(acc.dataConnMap)
 	clear(acc.dataSrcMap)
 	acc.dataConnManager.abend()
 	acc.localDataSrcManager.closeOnPanic(nil)
