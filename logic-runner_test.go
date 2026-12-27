@@ -20,7 +20,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 	})
@@ -39,7 +38,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 	})
@@ -61,7 +59,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -75,7 +72,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 2)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.True(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 	})
@@ -96,7 +92,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -110,7 +105,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 1)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.True(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -122,7 +116,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 1)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.True(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 	})
@@ -144,7 +137,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -156,7 +148,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -168,7 +159,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 	})
@@ -190,7 +180,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -202,7 +191,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -214,7 +202,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -231,7 +218,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 2)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.True(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -243,7 +229,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 2)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.True(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -255,7 +240,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 2)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.True(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -267,7 +251,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 2)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -279,7 +262,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 1)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -291,7 +273,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 	})
@@ -328,7 +309,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Equal(t, runner.dataAcc.dataSrcMap["foo"].ds, ds1)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -350,7 +330,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Equal(t, runner.dataAcc.dataSrcMap["foo"].ds, ds1)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -363,7 +342,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Equal(t, runner.dataAcc.dataSrcMap["foo"].ds, ds1)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -376,7 +354,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Equal(t, runner.dataAcc.dataSrcMap["foo"].ds, ds1)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -395,7 +372,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Equal(t, runner.dataAcc.dataSrcMap["foo"].ds, ds2)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -408,7 +384,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Equal(t, runner.dataAcc.dataSrcMap["foo"].ds, ds1)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -428,7 +403,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
@@ -454,7 +428,6 @@ func TestLogicRunner(t *testing.T) {
 		assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 		assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-		assert.Len(t, runner.dataAcc.dataConnMap, 0)
 		assert.False(t, runner.dataAcc.fixed)
 		assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -482,7 +455,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -508,7 +480,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 2)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
@@ -550,7 +521,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -820,7 +790,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
@@ -858,7 +827,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 2)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
@@ -906,7 +874,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -940,7 +907,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
@@ -1405,7 +1371,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 2)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 2)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
@@ -1430,7 +1395,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 2)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 2)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
@@ -1457,7 +1421,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 2)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 2)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -1478,7 +1441,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 2)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 2)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 2)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
@@ -1525,7 +1487,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -1565,7 +1526,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 2)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
@@ -1607,7 +1567,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 2)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 2)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -1636,7 +1595,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 2)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 2)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 2)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
@@ -1682,7 +1640,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -1726,7 +1683,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 2)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
@@ -1771,7 +1727,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
@@ -1810,7 +1765,6 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 2)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.Len(t, runner.dataAcc.dataConnMap, 0)
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
