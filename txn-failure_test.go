@@ -88,7 +88,7 @@ func TestTxnFailureReport(t *testing.T) {
 		report.Cause.State = LogicFailure
 		{
 			report.Rollback.State = NoneByNotRolledBack
-			assert.Equal(t, report.RecoveryForCommit(), InvestigateBecauseImpossible)
+			assert.Equal(t, report.RecoveryForCommit(), ResolveCauseAndInconsistency)
 
 			report.Rollback.State = NoneByRolledBack
 			assert.Equal(t, report.RecoveryForCommit(), ResolveCauseThenRerunLogicAndCommit)
@@ -103,7 +103,7 @@ func TestTxnFailureReport(t *testing.T) {
 		report.Cause.State = PreCommitFailure
 		{
 			report.Rollback.State = NoneByNotRolledBack
-			assert.Equal(t, report.RecoveryForCommit(), InvestigateBecauseImpossible)
+			assert.Equal(t, report.RecoveryForCommit(), ResolveCauseAndInconsistency)
 
 			report.Rollback.State = NoneByRolledBack
 			assert.Equal(t, report.RecoveryForCommit(), ResolveCauseThenRerunLogicAndCommit)
@@ -118,7 +118,7 @@ func TestTxnFailureReport(t *testing.T) {
 		report.Cause.State = CommitFailure
 		{
 			report.Rollback.State = NoneByNotRolledBack
-			assert.Equal(t, report.RecoveryForCommit(), InvestigateBecauseImpossible)
+			assert.Equal(t, report.RecoveryForCommit(), ResolveCauseAndInconsistency)
 
 			report.Rollback.State = NoneByRolledBack
 			assert.Equal(t, report.RecoveryForCommit(), ResolveCauseThenRerunLogicAndCommit)
@@ -197,7 +197,7 @@ func TestTxnFailureReport(t *testing.T) {
 		report.Cause.State = LogicFailure
 		{
 			report.Rollback.State = NoneByNotRolledBack
-			assert.Equal(t, report.RecoveryForRollback(), InvestigateBecauseImpossible)
+			assert.Equal(t, report.RecoveryForRollback(), ResolveCauseAndInconsistency)
 
 			report.Rollback.State = NoneByRolledBack
 			assert.Equal(t, report.RecoveryForRollback(), NoActionRequired)
@@ -212,7 +212,7 @@ func TestTxnFailureReport(t *testing.T) {
 		report.Cause.State = PreCommitFailure
 		{
 			report.Rollback.State = NoneByNotRolledBack
-			assert.Equal(t, report.RecoveryForRollback(), InvestigateBecauseImpossible)
+			assert.Equal(t, report.RecoveryForRollback(), ResolveCauseAndInconsistency)
 
 			report.Rollback.State = NoneByRolledBack
 			assert.Equal(t, report.RecoveryForRollback(), NoActionRequired)
@@ -227,7 +227,7 @@ func TestTxnFailureReport(t *testing.T) {
 		report.Cause.State = CommitFailure
 		{
 			report.Rollback.State = NoneByNotRolledBack
-			assert.Equal(t, report.RecoveryForRollback(), InvestigateBecauseImpossible)
+			assert.Equal(t, report.RecoveryForRollback(), ResolveCauseAndInconsistency)
 
 			report.Rollback.State = NoneByRolledBack
 			assert.Equal(t, report.RecoveryForRollback(), NoActionRequired)

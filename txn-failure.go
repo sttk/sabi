@@ -158,9 +158,9 @@ const (
 	// but a post-commit task failed. The underlying cause should be resolved, and only the
 	// post-commit logic should be re-executed.
 	ResolveCauseThenRerunPostCommit
-	// ResolveCauseAndInconsistency indicates that both the cause of the failure and the
-	// resulting data inconsistency (due to a rollback failure) must be resolved before
-	// proceeding.
+	// ResolveCauseAndInconsistency indicates that the cause of the failure must be resolved,
+	// and the data must be checked for inconsistency (due to a rollback failure or changes
+	// committed despite the failure) and repaired if necessary.
 	ResolveCauseAndInconsistency
 	// InvestigateBecauseImpossible indicates an unexpected or logically impossible state
 	// transition has occurred, requiring manual developer investigation.
@@ -280,7 +280,7 @@ func (rep TxnFailureReport) RecoveryForCommit() TxnFailureRecovery {
 	case LogicFailure, PreCommitFailure, CommitFailure:
 		switch rep.Rollback.State {
 		case NoneByNotRolledBack:
-			return InvestigateBecauseImpossible
+			return ResolveCauseAndInconsistency
 		case NoneByRolledBack:
 			return ResolveCauseThenRerunLogicAndCommit
 		case RollbackFailure:
@@ -334,7 +334,7 @@ func (rep TxnFailureReport) RecoveryForRollback() TxnFailureRecovery {
 	case LogicFailure, PreCommitFailure, CommitFailure:
 		switch rep.Rollback.State {
 		case NoneByNotRolledBack:
-			return InvestigateBecauseImpossible
+			return ResolveCauseAndInconsistency
 		case NoneByRolledBack:
 			return NoActionRequired
 		case RollbackFailure:
