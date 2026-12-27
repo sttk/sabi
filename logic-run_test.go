@@ -70,7 +70,7 @@ func TestLogicRun(t *testing.T) {
 		})
 	})
 
-	t.Run("fail to run but run force runs", func(t *testing.T) {
+	t.Run("fail Run but RunForce runs", func(t *testing.T) {
 		logger := NewLogger()
 
 		func() {
@@ -138,7 +138,7 @@ func TestLogicRun(t *testing.T) {
 		})
 	})
 
-	t.Run("fail to run but run or block then skip even run force", func(t *testing.T) {
+	t.Run("fail RunOrBlock then skip even RunForce", func(t *testing.T) {
 		logger := NewLogger()
 
 		func() {
@@ -205,7 +205,64 @@ func TestLogicRun(t *testing.T) {
 		})
 	})
 
-	t.Run("fail to run force then skip run but run force runs", func(t *testing.T) {
+	t.Run("fail to cast in RunOrBlock then skip even RunForce", func(t *testing.T) {
+		logger := NewLogger()
+
+		func() {
+			runner := NewLogicRunner(NewDataHub(func(acc *DataAcc) any {
+				return acc
+			}))
+			defer runner.Close()
+
+			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
+			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
+
+			err := runner.
+				Start().
+				RunOrBlock(func(data HogeData) errs.Err {
+					return errs.Ok()
+				}).
+				Run(func(data *DataAcc) errs.Err {
+					conn, err := data.GetDataConn[*SyncDataConn]("bar")
+					assert.True(t, err.IsOk())
+					assert.NotNil(t, conn)
+					logger.PushBack("execute logic-1")
+					return errs.Ok()
+				}).
+				RunForce(func(data *DataAcc) errs.Err {
+					conn, err := data.GetDataConn[*SyncDataConn]("bar")
+					assert.True(t, err.IsOk())
+					assert.NotNil(t, conn)
+					logger.PushBack("execute logic-2")
+					return errs.Ok()
+				}).
+				RunOrBlock(func(data *DataAcc) errs.Err {
+					conn, err := data.GetDataConn[*SyncDataConn]("foo")
+					assert.True(t, err.IsOk())
+					assert.NotNil(t, conn)
+					logger.PushBack("execute logic-3")
+					return errs.Ok()
+				}).
+				End()
+
+			switch r := err.Reason().(type) {
+			case FailToCastDataHub:
+				assert.Equal(t, r.FromTypeName, "*sabi.DataAcc")
+				assert.Equal(t, r.ToTypeName, "sabi.HogeData")
+			}
+		}()
+
+		assert.Equal(t, logger.Logs(), []string{
+			"SyncDataSrc#New 1",
+			"SyncDataSrc#New 2",
+			"SyncDataSrc#Setup 1",
+			"SyncDataSrc#Setup 2",
+			"SyncDataSrc#Close 2",
+			"SyncDataSrc#Close 1",
+		})
+	})
+
+	t.Run("fail to RunForce then skip Run but RunForce runs", func(t *testing.T) {
 		logger := NewLogger()
 
 		func() {

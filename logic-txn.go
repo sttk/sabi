@@ -155,6 +155,7 @@ func (run *LogicTxn) RunOrBlock[D any](logic func(D) errs.Err) *LogicTxn {
 					Name:  name,
 					Err:   err,
 				})
+				run.errAt = logicErrAtBlock
 			} else {
 				err, panicked := runLogicSafely(data, name, logic)
 				if err.IsNotOk() {
