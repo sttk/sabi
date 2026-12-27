@@ -194,14 +194,16 @@ func (mgr *dataSrcManager) setup() (errors []ErrEntry, panicked any) {
 		return errors, nil
 	}
 
-	ag := AsyncGroup{}
-
 	dedup := make(map[string]struct{}, len(mgr.listReady)+len(mgr.listUnready))
 	for i := range mgr.listReady {
 		dedup[mgr.listReady[i].name] = struct{}{}
 	}
 
+	nDone := 0
+	ag := AsyncGroup{}
+
 	for i := range mgr.listUnready {
+		nDone = i + 1
 		if mgr.listUnready[i].ds == nil {
 			continue
 		}
@@ -223,7 +225,6 @@ func (mgr *dataSrcManager) setup() (errors []ErrEntry, panicked any) {
 		}
 	}
 
-	nDone := ag.index + 1
 	errors = ag.join()
 
 	if panicked != nil {
