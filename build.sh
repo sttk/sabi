@@ -29,6 +29,10 @@ cover() {
   go tool cover -html=coverage/cover.out -o coverage/cover.html
 }
 
+deps() {
+  go list -m -u all
+}
+
 bench() {
   local dir=$1
   if [[ "$dir" == "" ]]; then
@@ -69,6 +73,9 @@ else
       ;;
     cover)
       cover
+      ;;
+    deps)
+      deps
       ;;
     '')
       compile
