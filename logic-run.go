@@ -201,7 +201,7 @@ func (run *LogicRun) End() errs.Err {
 		return errs.New(AbnormalState{})
 	}
 
-	if !run.nested {
+	if !run.nested && run.errAt != logicErrAtBegin {
 		if panicked := run.dataAcc.end(); panicked != nil {
 			run.dataAcc.abend()
 			panic(panicked)

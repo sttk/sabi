@@ -44,6 +44,10 @@ type /* error reasons */ (
 		Name string
 	}
 
+	// LogicExecutionAlreadyInProgress represents that a new logic execution was requested
+	// before the previous one finished (e.g., End or EndTxn has not been called).
+	LogicExecutionAlreadyInProgress struct{}
+
 	// AbnormalState represents that the data hub is in an abnormal state and cannot be used.
 	AbnormalState struct{}
 )
@@ -133,6 +137,9 @@ func (acc *DataAcc) close() (panicked any) {
 }
 
 func (acc *DataAcc) begin() (errs.Err, any) {
+	if acc.fixed {
+		return errs.New(LogicExecutionAlreadyInProgress{}), nil
+	}
 	acc.fixed = true
 
 	errors, panicked := acc.localDataSrcManager.setup()

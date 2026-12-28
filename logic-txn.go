@@ -186,39 +186,45 @@ func (run *LogicTxn) EndTxn() errs.Err {
 		return errs.New(AbnormalState{})
 	}
 
-	var txnErr errs.Err
-	var panicked any
-	var reports []TxnFailureReport
-
 	switch run.errAt {
 	case logicErrAtBegin:
-		txnErr = run.errors[0].Err
+		return run.errors[0].Err
+
 	case logicErrAtRun:
+		txnErr := errs.Ok()
+		var panicked any
 		if len(run.errors) > 0 {
 			txnErr = errs.New(FailToRunLogic{Errors: run.errors})
 		}
-		reports = run.dataAcc.dataConnManager.newTxnFailureReports(txnErr)
+		reports := run.dataAcc.dataConnManager.newTxnFailureReports(txnErr)
 		if txnErr.IsOk() {
 			txnErr, panicked = run.dataAcc.dataConnManager.commit(reports)
 		}
 		if txnErr.IsNotOk() {
 			panicked = run.dataAcc.dataConnManager.rollback(reports, panicked)
 		}
+		if panicked == nil {
+			panicked = run.dataAcc.end()
+		}
+		if panicked != nil {
+			run.dataAcc.abend()
+			panic(panicked)
+		}
+		return txnErr
+
 	default: // logicErrAtBlock
-		txnErr = errs.New(FailToRunLogic{Errors: run.errors})
-		reports = run.dataAcc.dataConnManager.newTxnFailureReports(txnErr)
-		panicked = run.dataAcc.dataConnManager.rollback(reports, panicked)
+		txnErr := errs.New(FailToRunLogic{Errors: run.errors})
+		reports := run.dataAcc.dataConnManager.newTxnFailureReports(txnErr)
+		panicked := run.dataAcc.dataConnManager.rollback(reports, nil)
+		if panicked == nil {
+			panicked = run.dataAcc.end()
+		}
+		if panicked != nil {
+			run.dataAcc.abend()
+			panic(panicked)
+		}
+		return txnErr
 	}
-
-	if panicked == nil {
-		panicked = run.dataAcc.end()
-	}
-
-	if panicked != nil {
-		run.dataAcc.abend()
-		panic(panicked)
-	}
-	return txnErr
 }
 
 func (run *LogicTxn) rollbackAndAbendOnPanic(prevPanicked any) (panicked any) {
