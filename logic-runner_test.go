@@ -550,6 +550,66 @@ func TestLogicRunner(t *testing.T) {
 		})
 	})
 
+	t.Run("run but failed to begin because another logic execution was started", func(t *testing.T) {
+		logger := NewLogger()
+
+		func() {
+			hub := NewDataHub(func(da *DataAcc) any {
+				return da
+			})
+			runner := NewLogicRunner(hub)
+			defer runner.Close()
+
+			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
+			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
+			runner.Uses("baz", NewSyncDataSrc(3, logger, Fail_None))
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 3)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.False(t, runner.dataAcc.fixed)
+			assert.NotNil(t, runner.dataAcc.dataHub)
+
+			_ = runner.Start()
+
+			err := runner.
+				Run(func(da *DataAcc) errs.Err {
+					logger.PushBack("Run the logic")
+					return errs.Ok()
+				})
+
+			switch err.Reason().(type) {
+			case LogicExecutionAlreadyInProgress:
+			default:
+				panic(err)
+			}
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 3)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 3)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.True(t, runner.dataAcc.fixed)
+			assert.NotNil(t, runner.dataAcc.dataHub)
+		}()
+
+		assert.Equal(t, logger.Logs(), []string{
+			"SyncDataSrc#New 1",
+			"SyncDataSrc#New 2",
+			"SyncDataSrc#New 3",
+			"SyncDataSrc#Setup 1",
+			"SyncDataSrc#Setup 2",
+			"SyncDataSrc#Setup 3",
+			"SyncDataSrc#Close 3",
+			"SyncDataSrc#Close 2",
+			"SyncDataSrc#Close 1",
+		})
+	})
+
 	t.Run("run but failed to run logic", func(t *testing.T) {
 		logger := NewLogger()
 
@@ -917,6 +977,74 @@ func TestLogicRunner(t *testing.T) {
 			"SyncDataSrc#New 3",
 			"SyncDataSrc#Setup 1",
 			"SyncDataSrc#Setup 2 failed",
+			"SyncDataSrc#Close 2",
+			"SyncDataSrc#Close 1",
+		})
+	})
+
+	t.Run("txn but failed to begin because another logic execution was started", func(t *testing.T) {
+		logger := NewLogger()
+
+		func() {
+			hub := NewDataHub(func(da *DataAcc) any {
+				return da
+			})
+			runner := NewLogicRunner(hub)
+			defer runner.Close()
+
+			runner.Uses("foo", NewSyncDataSrc(1, logger, Fail_None))
+			runner.Uses("bar", NewSyncDataSrc(2, logger, Fail_None))
+			runner.Uses("baz", NewSyncDataSrc(3, logger, Fail_None))
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 3)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 0)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.False(t, runner.dataAcc.fixed)
+			assert.NotNil(t, runner.dataAcc.dataHub)
+
+      _ = runner.BeginTxn()
+
+			err := runner.Txn(func(da *DataAcc) errs.Err {
+				conn1, err := da.GetDataConn[*SyncDataConn]("foo")
+				assert.True(t, err.IsOk())
+				assert.NotNil(t, conn1)
+				conn2, err := da.GetDataConn[*SyncDataConn]("bar")
+				assert.True(t, err.IsOk())
+				assert.NotNil(t, conn2)
+				conn3, err := da.GetDataConn[*SyncDataConn]("baz")
+				assert.True(t, err.IsOk())
+				assert.NotNil(t, conn3)
+				logger.PushBack("Run the logic")
+				return errs.Ok()
+			})
+
+			switch err.Reason().(type) {
+			case LogicExecutionAlreadyInProgress:
+			default:
+				panic(err)
+			}
+
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listUnready, 0)
+			assert.Len(t, runner.dataAcc.localDataSrcManager.listReady, 3)
+			assert.True(t, runner.dataAcc.localDataSrcManager.local)
+			assert.Len(t, runner.dataAcc.dataSrcMap, 3)
+			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
+			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
+			assert.True(t, runner.dataAcc.fixed)
+			assert.NotNil(t, runner.dataAcc.dataHub)
+		}()
+
+		assert.Equal(t, logger.Logs(), []string{
+			"SyncDataSrc#New 1",
+			"SyncDataSrc#New 2",
+			"SyncDataSrc#New 3",
+			"SyncDataSrc#Setup 1",
+			"SyncDataSrc#Setup 2",
+			"SyncDataSrc#Setup 3",
+			"SyncDataSrc#Close 3",
 			"SyncDataSrc#Close 2",
 			"SyncDataSrc#Close 1",
 		})
