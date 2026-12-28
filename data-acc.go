@@ -167,6 +167,9 @@ func (acc *DataAcc) abend() {
 // a new connection from the registered data source and caches it.
 // It returns the connection and an error if no matching data source is found, connection
 // creation fails, or the connection cannot be cast to type C.
+//
+// This method is not goroutine-safe. Get all the connections you need before starting
+// goroutines in a logic function.
 func (acc *DataAcc) GetDataConn[C DataConn](name string) (C, errs.Err) {
 	if !acc.fixed {
 		var c C
