@@ -313,7 +313,11 @@ func TestGlobals(t *testing.T) {
 		func() {
 			err := Setup()
 			defer Shutdown()
-			assert.True(t, err.IsOk())
+			switch err.Reason().(type) {
+			case AlreadySetupGlobalDataSrcs:
+			default:
+				panic(err)
+			}
 		}()
 
 		assert.Equal(t, logger.Logs(), []string{
@@ -397,7 +401,11 @@ func TestGlobals(t *testing.T) {
 		func() {
 			err := SetupWithOrder("ds3", "ds2", "ds1")
 			defer Shutdown()
-			assert.True(t, err.IsOk())
+			switch err.Reason().(type) {
+			case AlreadySetupGlobalDataSrcs:
+			default:
+				panic(err)
+			}
 		}()
 
 		assert.Equal(t, logger.Logs(), []string{
