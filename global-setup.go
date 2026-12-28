@@ -18,6 +18,10 @@ type /* error reasons */ (
 		// Errors is a slice of ErrEntry containing errors encountered during setup.
 		Errors []ErrEntry
 	}
+
+	// AlreadySetupGlobalDataSrcs represents that the global data sources were already fixed
+	// by an earlier Setup call or by creating a LogicRunner.
+	AlreadySetupGlobalDataSrcs struct{}
 )
 
 var (
@@ -38,15 +42,17 @@ func Uses(name string, ds DataSrc) {
 // prevent further registrations. If any data source setup fails, it shuts down all successfully
 // initialized data sources and returns an error wrapper.
 func Setup() errs.Err {
-	if globalDataSrcsFixed.CompareAndSwap(false, true) {
-		errors, panicked := globalDataSrcManager.setup()
-		if panicked != nil {
-			panic(panicked)
-		}
-		if len(errors) > 0 {
-			globalDataSrcManager.close()
-			return errs.New(FailToSetupGlobalDataSrcs{Errors: errors})
-		}
+	if !globalDataSrcsFixed.CompareAndSwap(false, true) {
+		return errs.New(AlreadySetupGlobalDataSrcs{})
+	}
+
+	errors, panicked := globalDataSrcManager.setup()
+	if panicked != nil {
+		panic(panicked)
+	}
+	if len(errors) > 0 {
+		globalDataSrcManager.close()
+		return errs.New(FailToSetupGlobalDataSrcs{Errors: errors})
 	}
 
 	return errs.Ok()
@@ -58,15 +64,17 @@ func Setup() errs.Err {
 // If initialization fails, it shuts down all successfully initialized data sources and returns
 // an error wrapper.
 func SetupWithOrder(names ...string) errs.Err {
-	if globalDataSrcsFixed.CompareAndSwap(false, true) {
-		errors, panicked := globalDataSrcManager.setupWithOrder(names)
-		if panicked != nil {
-			panic(panicked)
-		}
-		if len(errors) > 0 {
-			globalDataSrcManager.close()
-			return errs.New(FailToSetupGlobalDataSrcs{Errors: errors})
-		}
+	if !globalDataSrcsFixed.CompareAndSwap(false, true) {
+		return errs.New(AlreadySetupGlobalDataSrcs{})
+	}
+
+	errors, panicked := globalDataSrcManager.setupWithOrder(names)
+	if panicked != nil {
+		panic(panicked)
+	}
+	if len(errors) > 0 {
+		globalDataSrcManager.close()
+		return errs.New(FailToSetupGlobalDataSrcs{Errors: errors})
 	}
 
 	return errs.Ok()
