@@ -149,10 +149,14 @@ const (
 	NoActionRequired TxnFailureRecovery = iota + 20
 	// RerunLogicAndCommit indicates that the transaction can be safely retried from the
 	// beginning (rerunning the business logic and attempting commit again).
+	// Other connections may already have been committed, so the logic to be rerun must be
+	// idempotent.
 	RerunLogicAndCommit
 	// ResolveCauseThenRerunLogicAndCommit indicates that the external cause of the failure
 	// (e.g., network issue, constraint violation) must be resolved first, and then the
 	// transaction can be retried from the beginning.
+	// Other connections may already have been committed, so the logic to be rerun must be
+	// idempotent.
 	ResolveCauseThenRerunLogicAndCommit
 	// ResolveCauseThenRerunPostCommit indicates that the transaction committed successfully,
 	// but a post-commit task failed. The underlying cause should be resolved, and only the
