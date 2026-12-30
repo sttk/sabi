@@ -1005,7 +1005,7 @@ func TestLogicRunner(t *testing.T) {
 			assert.False(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 
-      _ = runner.BeginTxn()
+			_ = runner.BeginTxn()
 
 			err := runner.Txn(func(da *DataAcc) errs.Err {
 				conn1, err := da.GetDataConn[*SyncDataConn]("foo")
