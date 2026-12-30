@@ -1262,13 +1262,13 @@ func TestLogicTxn(t *testing.T) {
 					conn2, err := data.GetDataConn[*SyncDataConn]("bar")
 					assert.True(t, err.IsOk())
 					assert.NotNil(t, conn2)
-					logger.PushBack("Run the logic")
-					return errs.Ok()
+					logger.PushBack("Run the logic but failed")
+					return errs.New("fail")
 				}).
 				EndTxn()
 		}()
 
-		assert.Equal(t, logger.Logs(), []string{
+		assert.Equal(t, logger.LogsWithBlackOutLineNo(), []string{
 			"SyncDataSrc#New 1",
 			"SyncDataSrc#New 2",
 			"SyncDataSrc#Setup 1",
@@ -1277,13 +1277,13 @@ func TestLogicTxn(t *testing.T) {
 			"SyncDataConn#New 1",
 			"SyncDataSrc#CreateDataConn 2",
 			"SyncDataConn#New 2",
-			"Run the logic",
-			"SyncDataConn#PreCommit 1",
-			"SyncDataConn#PreCommit 2",
-			"SyncDataConn#Commit 1",
-			"SyncDataConn#Commit 2",
-			"SyncDataConn#PostCommit 1",
-			"SyncDataConn#PostCommit 2",
+			"Run the logic but failed",
+			"SyncDataConn#Rollback 1",
+			"SyncDataConn#Rollback 2",
+			"SyncDataConn#OnTxnFailure 1",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#RunOrBlock(logic-0) Err:github.com/sttk/errs.Err {reason:fail file:logic-txn_test.go line:***}}]} file:logic-txn.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#RunOrBlock(logic-0) Err:github.com/sttk/errs.Err {reason:fail file:logic-txn_test.go line:***}}]} file:logic-txn.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
+			"SyncDataConn#OnTxnFailure 2",
+			"TxnFailureReport=[{DataConnName:foo DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#RunOrBlock(logic-0) Err:github.com/sttk/errs.Err {reason:fail file:logic-txn_test.go line:***}}]} file:logic-txn.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}} {DataConnName:bar DataConnType:*sabi.SyncDataConn Cause:{State:LogicFailure Err:github.com/sttk/errs.Err {reason:github.com/sttk/sabi.FailToRunLogic{Errors:[{Index:0 Name:LogicTxn#RunOrBlock(logic-0) Err:github.com/sttk/errs.Err {reason:fail file:logic-txn_test.go line:***}}]} file:logic-txn.go line:***}} Rollback:{State:NoneByRolledBack Err:github.com/sttk/errs.Err {}}}]",
 			"SyncDataConn#Close 2 panicked",
 			"SyncDataConn#Close 1 panicked",
 			"SyncDataSrc#Close 2",
