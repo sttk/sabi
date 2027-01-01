@@ -54,7 +54,7 @@ go get github.com/sttk/sabi
 To get a specific version of this package, run the following command:
 
 ```bash
-go get github.com/sttk/sabi@v0.10.4
+go get github.com/sttk/sabi@v0.10.5
 ```
 
 ## Usage
@@ -253,14 +253,14 @@ ok  	github.com/sttk/sabi	11.025s	coverage: 100.0% of statements
 
 ## License
 
-Copyright (C) 2022-2026 Takayuki Sato
+Copyright (C) 2022-2027 Takayuki Sato
 
 This program is free software under MIT License.<br>
 See the file LICENSE in this distribution for more details.
 
 
 [repo-url]: https://github.com/sttk/sabi
-[release-img]: https://img.shields.io/badge/release-0.10.4-0f9999.svg
+[release-img]: https://img.shields.io/badge/release-0.10.5-0f9999.svg
 [release-url]: https://github.com/sttk/sabi/releases
 [pkg-dev-img]: https://pkg.go.dev/badge/github.com/sttk/sabi.svg
 [pkg-dev-url]: https://pkg.go.dev/github.com/sttk/sabi
