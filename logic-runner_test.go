@@ -408,6 +408,173 @@ func TestLogicRunner(t *testing.T) {
 		}()
 	})
 
+	t.Run("disuses and enable to use global DataSrc which has same name", func(t *testing.T) {
+		logger := NewLogger()
+
+		ResetGlobals()
+		defer ResetGlobals()
+
+		ds1 := NewSyncDataSrc(1, logger, Fail_None)
+		Uses("foo", ds1)
+
+		ds2 := NewSyncDataSrc(2, logger, Fail_None)
+		Uses("bar", ds2)
+
+		func() {
+			err := Setup()
+			defer Shutdown()
+			assert.True(t, err.IsOk())
+
+			func() {
+				hub := NewDataHub(func(da *DataAcc) any {
+					return da
+				})
+				runner := NewLogicRunner(hub)
+				defer runner.Close()
+
+				ds3 := NewSyncDataSrc(3, logger, Fail_None)
+				runner.Uses("foo", ds3)
+
+				ds4 := NewSyncDataSrc(4, logger, Fail_None)
+				runner.Uses("baz", ds4)
+
+				err = runner.Run(func(data *DataAcc) errs.Err {
+					conn3, err := data.GetDataConn[*SyncDataConn]("foo")
+					assert.True(t, err.IsOk())
+					assert.Equal(t, conn3.id, int8(3))
+					conn2, err := data.GetDataConn[*SyncDataConn]("bar")
+					assert.True(t, err.IsOk())
+					assert.Equal(t, conn2.id, int8(2))
+					conn4, err := data.GetDataConn[*SyncDataConn]("baz")
+					assert.True(t, err.IsOk())
+					assert.Equal(t, conn4.id, int8(4))
+					return errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+
+				runner.Disuses("foo")
+				runner.Disuses("bar")
+				runner.Disuses("baz")
+
+				err = runner.Run(func(data *DataAcc) errs.Err {
+					conn1, err := data.GetDataConn[*SyncDataConn]("foo")
+					assert.True(t, err.IsOk())
+					assert.Equal(t, conn1.id, int8(1))
+					conn2, err := data.GetDataConn[*SyncDataConn]("bar")
+					assert.True(t, err.IsOk())
+					assert.Equal(t, conn2.id, int8(2))
+
+					_, err = data.GetDataConn[*SyncDataConn]("baz")
+					switch r := err.Reason().(type) {
+					case NoDataSrcToCreateDataConn:
+						assert.Equal(t, r.Name, "baz")
+						assert.Equal(t, r.TypeName, "*sabi.SyncDataConn")
+					default:
+						panic(err)
+					}
+
+					return errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+			}()
+		}()
+
+		assert.Equal(t, logger.Logs(), []string{
+			"SyncDataSrc#New 1",
+			"SyncDataSrc#New 2",
+			"SyncDataSrc#Setup 1",
+			"SyncDataSrc#Setup 2",
+			"SyncDataSrc#New 3",
+			"SyncDataSrc#New 4",
+			"SyncDataSrc#Setup 3",
+			"SyncDataSrc#Setup 4",
+			"SyncDataSrc#CreateDataConn 3",
+			"SyncDataConn#New 3",
+			"SyncDataSrc#CreateDataConn 2",
+			"SyncDataConn#New 2",
+			"SyncDataSrc#CreateDataConn 4",
+			"SyncDataConn#New 4",
+			"SyncDataConn#Close 4",
+			"SyncDataConn#Close 2",
+			"SyncDataConn#Close 3",
+			"SyncDataSrc#Close 3",
+			"SyncDataSrc#Close 4",
+			"SyncDataSrc#CreateDataConn 1",
+			"SyncDataConn#New 1",
+			"SyncDataSrc#CreateDataConn 2",
+			"SyncDataConn#New 2",
+			"SyncDataConn#Close 2",
+			"SyncDataConn#Close 1",
+			"SyncDataSrc#Close 2",
+			"SyncDataSrc#Close 1",
+		})
+	})
+
+	t.Run("check global DataSrc#Setup before Logic Runner running", func(t *testing.T) {
+		logger := NewLogger()
+
+		hub := NewDataHub(func(da *DataAcc) any {
+			return da
+		})
+
+		func() {
+			runner := NewLogicRunner(hub)
+			defer runner.Close()
+
+			err := runner.Run(func(data *DataAcc) errs.Err {
+				return errs.Ok()
+			})
+			assert.True(t, err.IsOk())
+		}()
+
+		ResetGlobals()
+
+		ds1 := NewSyncDataSrc(1, logger, Fail_None)
+		Uses("foo", ds1)
+
+		ds2 := NewSyncDataSrc(2, logger, Fail_None)
+		Uses("bar", ds2)
+
+		func() {
+			runner := NewLogicRunner(hub)
+			defer runner.Close()
+
+			err := runner.Run(func(data *DataAcc) errs.Err {
+				return errs.Ok()
+			})
+
+			switch err.Reason().(type) {
+			case GlobalSetupNotCalled:
+			default:
+				panic(err)
+			}
+		}()
+
+		ResetGlobals()
+
+		ds1 = NewSyncDataSrc(1, logger, Fail_None)
+		Uses("foo", ds1)
+
+		ds2 = NewSyncDataSrc(2, logger, Fail_None)
+		Uses("bar", ds2)
+
+		func() {
+			err := Setup()
+			defer Shutdown()
+			assert.True(t, err.IsOk())
+
+			func() {
+				runner := NewLogicRunner(hub)
+				defer runner.Close()
+
+				err := runner.Run(func(data *DataAcc) errs.Err {
+					return errs.Ok()
+				})
+				assert.True(t, err.IsOk())
+			}()
+		}()
+	})
+
 	t.Run("run with no data src", func(t *testing.T) {
 		logger := NewLogger()
 

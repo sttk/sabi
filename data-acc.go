@@ -50,6 +50,15 @@ type /* error reasons */ (
 
 	// AbnormalState represents that the data hub is in an abnormal state and cannot be used.
 	AbnormalState struct{}
+
+	// GlobalSetupNotCalled represents that a logic execution was started on a LogicRunner
+	// that was created while global data sources were registered with Uses but had not
+	// been set up.
+	//
+	// Setup or SetupWithOrder must be called before the first LogicRunner is created.
+	// Creating a LogicRunner fixes the global data sources, so calling either function
+	// afterwards returns AlreadySetupGlobalDataSrcs.
+	GlobalSetupNotCalled struct{}
 )
 
 // DataAcc provides access to data connections and coordinates data sources within a logic
@@ -137,6 +146,9 @@ func (acc *DataAcc) close() (panicked any) {
 }
 
 func (acc *DataAcc) begin() (errs.Err, any) {
+	if len(globalDataSrcManager.listUnready) > 0 {
+		return errs.New(GlobalSetupNotCalled{}), nil
+	}
 	if acc.fixed {
 		return errs.New(LogicExecutionAlreadyInProgress{}), nil
 	}
