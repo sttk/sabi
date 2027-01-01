@@ -29,9 +29,18 @@ var (
 	globalDataSrcsFixed  atomic.Bool
 )
 
-// Uses registers a global data source with a unique identifier. This registration must occur
-// before Setup is called, as global data sources are initialized during the Setup phase and
-// shared across LogicRunner and DataAcc instances.
+// Uses registers a global data source under the given name. Global data sources are initialized
+// by Setup or SetupWithOrder, and shared across LogicRunner and DataAcc instances.
+//
+// Registrations are ignored once the global data sources are fixed, that is, after Setup or
+// SetupWithOrder has been called, or after a LogicRunner has been created.
+//
+// If the same name is registered more than once, only the first registration is used. Later
+// ones are neither set up nor closed.
+//
+// This function is not goroutine-safe. Call it, together with Setup or SetupWithOrder, from a
+// single goroutine (typically the main goroutine) before any other goroutine creates a
+// LogicRunner.
 func Uses(name string, ds DataSrc) {
 	if !globalDataSrcsFixed.Load() {
 		globalDataSrcManager.add(name, ds)
