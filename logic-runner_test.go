@@ -1134,7 +1134,7 @@ func TestLogicRunner(t *testing.T) {
 			assert.Len(t, runner.dataAcc.dataSrcMap, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.list, 0)
 			assert.Len(t, runner.dataAcc.dataConnManager.indexMap, 0)
-			assert.False(t, runner.dataAcc.fixed)
+			assert.True(t, runner.dataAcc.fixed)
 			assert.NotNil(t, runner.dataAcc.dataHub)
 		}()
 

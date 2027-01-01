@@ -156,7 +156,10 @@ func (acc *DataAcc) begin() (errs.Err, any) {
 
 	errors, panicked := acc.localDataSrcManager.setup()
 	if len(errors) > 0 { // includes an Err if panicked, too
-		acc.fixed = false
+		// Keeps fixed true if panicked, because this DataAcc is now abnormal.
+		if panicked != nil {
+			acc.fixed = false
+		}
 		return errs.New(FailToSetupLocalDataSrcs{Errors: errors}), panicked
 	}
 
